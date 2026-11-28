@@ -28,7 +28,6 @@ dotnet publish "$REPO_ROOT/RotmgTracker.Desktop/RotmgTracker.Desktop.csproj" \
     -c Release \
     -r "$ARCH" \
     --self-contained true \
-    -p:AssemblyName=RotmgTracker \
     -p:PublishSingleFile=true \
     -p:IncludeNativeLibrariesForSelfExtract=true \
     -p:EnableCompressionInSingleFile=true \

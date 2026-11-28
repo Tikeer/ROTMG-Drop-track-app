@@ -36,7 +36,6 @@ dotnet publish (Join-Path $RepoRoot "RotmgTracker.Desktop\RotmgTracker.Desktop.c
     -c Release `
     -r win-x64 `
     --self-contained true `
-    -p:AssemblyName=RotmgTracker `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
     -p:EnableCompressionInSingleFile=true `
