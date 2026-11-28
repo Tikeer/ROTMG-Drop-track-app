@@ -581,27 +581,67 @@ public partial class TrackerStateService
         NotifyStateChanged();
     }
 
-    // Automatycznie aktualizuje postęp questów, gdy sniffer wykryje Marki w plecaku / Vaulcie
+    // Automatycznie aktualizuje postęp questów, gdy sniffer wykryje Marki w worku
     public void SyncMarkPickedUp(MarkMetadata mark, int portalObjectType = 0)
     {
         using var guard = LockState();
 
-        var quest = Data.ActiveQuests.FirstOrDefault(q =>
-            q.MarkItemId == mark.ItemId ||
-            string.Equals(q.DungeonName, mark.DungeonName, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(q.MarkName, mark.MarkName, StringComparison.OrdinalIgnoreCase));
-
-        if (quest != null)
+        bool changed = false;
+        foreach (var quest in Data.ActiveQuests)
         {
+            bool matches =
+                quest.MarkItemId == mark.ItemId ||
+                string.Equals(quest.MarkName, mark.MarkName, StringComparison.OrdinalIgnoreCase) ||
+                (quest.MarkItemId <= 0 && string.Equals(quest.DungeonName, mark.DungeonName, StringComparison.OrdinalIgnoreCase));
+
+            if (!matches) continue;
+
             quest.MarkItemId = mark.ItemId;
             quest.MarkName = mark.MarkName;
             quest.BossName = mark.BossName;
             quest.DungeonName = mark.DungeonName;
             if (portalObjectType > 0) quest.DungeonPortalObjectType = portalObjectType;
-            quest.CurrentMarks = Math.Min(quest.TargetMarks, quest.CurrentMarks + 1);
+            if (quest.CurrentMarks < quest.TargetMarks)
+                quest.CurrentMarks++;
+            changed = true;
+        }
+
+        if (changed)
+        {
             SaveAsync();
             NotifyStateChanged();
         }
+    }
+
+    /// <summary>
+    /// Synchronizuje aktywne dzienne questy na Marki odebrane pasywnie z pakietu 6 (QuestFetchResponse) w Daily Quest Room.
+    /// Zachowuje ręcznie dodane questy (!IsAutoTracked) oraz dotychczas zebrany postęp CurrentMarks dla pasujących questów.
+    /// </summary>
+    public void SyncTinkererDailyQuests(IReadOnlyList<DungeonMarkQuest> incomingAutoQuests)
+    {
+        using var guard = LockState();
+
+        var existingAuto = Data.ActiveQuests.Where(q => q.IsAutoTracked).ToList();
+        var manualQuests = Data.ActiveQuests.Where(q => !q.IsAutoTracked).ToList();
+
+        var synced = new List<DungeonMarkQuest>(incomingAutoQuests.Count);
+        foreach (var incoming in incomingAutoQuests)
+        {
+            var prev = existingAuto.FirstOrDefault(q =>
+                           string.Equals(q.QuestTitle, incoming.QuestTitle, StringComparison.OrdinalIgnoreCase) &&
+                           q.MarkItemId == incoming.MarkItemId)
+                       ?? existingAuto.FirstOrDefault(q => q.MarkItemId == incoming.MarkItemId);
+
+            if (prev != null)
+                incoming.CurrentMarks = Math.Clamp(prev.CurrentMarks, 0, incoming.TargetMarks);
+
+            incoming.IsAutoTracked = true;
+            synced.Add(incoming);
+        }
+
+        Data.ActiveQuests = synced.Concat(manualQuests).ToList();
+        SaveAsync();
+        NotifyStateChanged();
     }
 
     public void AddMarkQuestWithMetadata(MarkMetadata mark, int targetMarks, string rewardName = "Mighty Quest Chest", int portalObjectType = 0)
@@ -618,7 +658,7 @@ public partial class TrackerStateService
             DungeonPortalObjectType = portalObjectType,
             RewardName = rewardName,
             TargetMarks = Math.Max(1, targetMarks),
-            IsAutoTracked = true
+            IsAutoTracked = false
         });
         SaveAsync();
         NotifyStateChanged();

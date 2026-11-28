@@ -241,6 +241,10 @@ public class RotmgStreamProcessor
 
         switch (packetId)
         {
+            case RotmgProtocolConstants.PacketQuestFetchResponse:
+                ParseQuestFetchResponse(ref reader);
+                break;
+
             case RotmgProtocolConstants.PacketMapInfo:
                 ParseMapInfo(ref reader);
                 break;
@@ -1033,5 +1037,83 @@ public class RotmgStreamProcessor
             string.IsNullOrWhiteSpace(killedBy) ? "Unknown Enemy" : killedBy,
             _state.CurrentDungeonName,
             _state.ActiveCharacter.BaseFame);
+    }
+
+    /// <summary>
+    /// Parsuje pakiet S->C 6 (QuestFetchResponse) wysyłany przy wejściu do Daily Quest Room / otwarciu Tinkerera.
+    /// Synchronizuje aktywne dzienne questy na Marki (kategorie 0..5, nieukończone, niepowtarzalne).
+    /// </summary>
+    private void ParseQuestFetchResponse(ref RotmgPacketReader reader)
+    {
+        if (reader.Remaining < 2) return;
+        ushort questCount = reader.ReadUInt16();
+
+        var syncedQuests = new List<RotmgTrackerV1.Core.Models.DungeonMarkQuest>();
+
+        for (int i = 0; i < questCount; i++)
+        {
+            if (reader.Remaining < 8) break;
+
+            _ = reader.ReadUtfString(); // quest id
+            string name = reader.ReadUtfString();
+            _ = reader.ReadUtfString(); // description
+            _ = reader.ReadUtfString(); // expiration timestamp
+
+            if (reader.Remaining < 10) break;
+            _ = reader.ReadInt32();     // weight
+            int category = reader.ReadInt32();
+
+            ushort reqCount = reader.ReadUInt16();
+            if (reader.Remaining < reqCount * 4 + 2) break;
+            var reqIds = new int[reqCount];
+            for (int r = 0; r < reqCount; r++)
+                reqIds[r] = reader.ReadInt32();
+
+            ushort rewCount = reader.ReadUInt16();
+            if (reader.Remaining < rewCount * 4 + 3) break;
+            var rewIds = new int[rewCount];
+            for (int r = 0; r < rewCount; r++)
+                rewIds[r] = reader.ReadInt32();
+
+            bool completed = reader.ReadBool();
+            _ = reader.ReadBool(); // itemOfChoice
+            bool repeatable = reader.ReadBool();
+
+            // Tylko aktywne dzienne questy na Marki (kat. 0..5; pomijamy kat. 6 Potion Fusion i kat. 7 Skin/Event/Rune)
+            if (category is < 0 or > 5 || completed || repeatable || reqIds.Length == 0)
+                continue;
+
+            string rewardName = "Quest Chest";
+            int primaryRewardId = rewIds.Length > 0 ? rewIds[0] : 0;
+            if (primaryRewardId > 0 && _gameData.TryGetItem(primaryRewardId, out var rewMeta))
+                rewardName = rewMeta.Name;
+
+            foreach (var grp in reqIds.GroupBy(id => id))
+            {
+                if (!_gameData.TryResolveMark(grp.Key, out var markMeta))
+                    continue;
+
+                var portal = _gameData.ResolvePortalByDungeonName(markMeta.DungeonName);
+                syncedQuests.Add(new RotmgTrackerV1.Core.Models.DungeonMarkQuest
+                {
+                    QuestTitle = string.IsNullOrWhiteSpace(name) ? $"Defeat {markMeta.BossName}" : name.Trim(),
+                    DungeonName = markMeta.DungeonName,
+                    MarkItemId = markMeta.ItemId,
+                    MarkName = markMeta.MarkName,
+                    BossName = markMeta.BossName,
+                    DungeonPortalObjectType = portal?.ObjectType ?? 0,
+                    RewardName = rewardName,
+                    RewardItemId = primaryRewardId,
+                    TargetMarks = grp.Count(),
+                    IsAutoTracked = true
+                });
+            }
+        }
+
+        if (syncedQuests.Count > 0)
+        {
+            Capture?.Note($"TINKERER_QUESTS_SYNCED: totalInPacket={questCount}, activeMarkTargets={syncedQuests.Count}");
+            _state.SyncTinkererDailyQuests(syncedQuests);
+        }
     }
 }

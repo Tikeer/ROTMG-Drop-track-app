@@ -18,7 +18,7 @@
             }
             else
             {
-                <span class="dq-empty-hint">No active marks • Tinkerer sync pending</span>
+                <span class="dq-empty-hint">Visit Tinkerer in Daily Quest Room to auto-sync</span>
             }
         </button>
 
@@ -56,8 +56,7 @@
         if (quests.Count == 0)
         {
             <div class="dq-empty-box">
-                Track Tinkerer daily mark quests here — picked-up marks are counted automatically by the passive sniffer.
-                Automatic quest-list sync will be wired after checking Tinkerer TCP packets.
+                Visit the <strong>Tinkerer</strong> in the Daily Quest Room to auto-sync today's daily mark quests, or add a mark manually with <strong>+ Track Mark</strong>. Dropped marks increment progress automatically.
             </div>
         }
         else
@@ -70,7 +69,7 @@
                         : 0;
 
                     <div class="daily-quest @(quest.IsCompleted ? "done" : "")"
-                         title="Drops from @quest.BossName in @quest.DungeonName • Reward: @quest.RewardName">
+                         title="@quest.QuestTitle — Drops from @quest.BossName in @quest.DungeonName • Reward: @quest.RewardName">
                         <div class="daily-quest-top">
                             <span class="inline-meta-item" style="min-width: 0;">
                                 <GameSprite MarkItemId="quest.MarkItemId" Size="18" Title="@quest.MarkName" />
@@ -95,7 +94,7 @@
                         </div>
                         <div class="daily-quest-sub inline-meta-item">
                             <GameSprite PortalObjectType="quest.DungeonPortalObjectType" DungeonName="@quest.DungeonName" Size="14" Title="@quest.DungeonName" />
-                            <span>@quest.DungeonName • @quest.RewardName</span>
+                            <span>@quest.QuestTitle • @quest.DungeonName</span>
                         </div>
                     </div>
                 }
