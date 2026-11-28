@@ -19,8 +19,7 @@ public sealed class LocalPlayerStatTracker
     // Boosty (ekwipunek + exaltacja). 51=VIT, 53=DEX zgodnie z kolejnoscia protokolu - na capture oba maja 1, wiec nie rozrozniaja.
     private const int BoostHp = 46, BoostMp = 47, BoostAtt = 48, BoostDef = 49, BoostSpd = 50, BoostVit = 51, BoostWis = 52, BoostDex = 53;
 
-    // Bonusy z exaltacji (stat 105..112). TYLKO PROWIZORYCZNE: pewne sa 106=DEF i 109=WIS,
-    // reszta wynika z kolejnosci id i wymaga potwierdzenia (patrz ExaltBonusesText).
+    // Bonusy z exaltacji (stat 105..112) — 100% POTWIERDZONE przez korelację pakietu 114 i LOCAL_STATS (Knight, Archer, Bard 2026-11-21)
     private const int ExaltAtt = 105, ExaltDef = 106, ExaltSpd = 107, ExaltVit = 108, ExaltWis = 109, ExaltDex = 110, ExaltHp = 111, ExaltMp = 112;
 
     private readonly Dictionary<int, int> _values = new();
@@ -143,10 +142,10 @@ public sealed class LocalPlayerStatTracker
         return anySeen;
     }
 
-    /// <summary>Tekst do logu diagnostycznego. Nazwy statow 105/107/108/110/111/112 sa niepotwierdzone.</summary>
+    /// <summary>Tekst do logu diagnostycznego (wszystkie 8 statów 105..112 potwierdzone z pakietem 114).</summary>
     public string ExaltBonusesText()
     {
         int V(int id) => _values.TryGetValue(id, out var v) ? v : -1;
-        return $"HP?={V(ExaltHp)} MP?={V(ExaltMp)} ATT?={V(ExaltAtt)} DEF={V(ExaltDef)} SPD?={V(ExaltSpd)} DEX?={V(ExaltDex)} VIT?={V(ExaltVit)} WIS={V(ExaltWis)}";
+        return $"HP={V(ExaltHp)} MP={V(ExaltMp)} ATT={V(ExaltAtt)} DEF={V(ExaltDef)} SPD={V(ExaltSpd)} DEX={V(ExaltDex)} VIT={V(ExaltVit)} WIS={V(ExaltWis)}";
     }
 }

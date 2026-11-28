@@ -35,16 +35,18 @@ public static class RotmgProtocolConstants
     public static bool IsStringStat(int statType) =>
         statType is 6 or 31 or 38 or 54 or 62 or 71 or 72 or 78 or 80 or 82 or 115 or 121 or 127 or 128 or 147 or 155;
     
-    // Wszystkie worki z lootem ("Loot Bag N" w XML = BagType N)
+    // Wszystkie worki z lootem ("Loot Bag 0..9" oraz "Loot Bag 0..9 Boost" w XML)
     public static bool IsLootBagContainer(int objectType) =>
         objectType is 0x0500 or 0x0506 or 0x0507 or 0x0508 or 0x0509
-            or 0x050B or 0x050C or 0x050E or 0x050F or 0x0510;
+            or 0x050B or 0x050C or 0x050E or 0x050F or 0x0510
+            or 0x06AC or 0x06AD or 0x06AE or 0x06BA or 0x06BB
+            or 0x06BC or 0x06BD or 0x06BE or 0x06BF or 0x06C0;
 
-    // Śledzimy: fioletowy (0x0507), egg (0x0508), cyan/niebieski, biały (+Boost), czerwony, pomarańczowy.
-    // Brązowy/różowy (0x0500/0x0506) nadal pomijamy. Zawartość fioletowych i egg trafia do historii jako DropType.Other.
+    // Śledzimy: Purple, Egg, Cyan, Blue, White, Gold, Orange (ST), Red — w wariantach zwykłym i Boost (fat).
+    // Brązowy (0x0500/0x06AD) i różowy (0x0506/0x06AE) nadal pomijamy.
     public static bool IsTrackedBagContainer(int objectType) =>
         objectType is 0x0507 or 0x0508 or 0x0509 or 0x050B or 0x050C or 0x050E or 0x050F or 0x0510
-            or 0x06AC or 0x06BA or 0x06BB or 0x06BD or 0x06BE or 0x06C0;
+            or 0x06AC or 0x06BA or 0x06BB or 0x06BC or 0x06BD or 0x06BE or 0x06BF or 0x06C0;
     
     // Mapowanie wewnętrznych ObjectType klas w RotMG na nasz enum RotmgClass
     private static readonly Dictionary<int, RotmgClass> ClassObjectTypes = new()

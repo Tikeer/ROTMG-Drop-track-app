@@ -180,6 +180,10 @@ public partial class TrackerStateService
         if (RepairLegacyRealmShinyRecords())
             needsSave = true;
 
+        // Naprawa PhysicalBag na podstawie rzeczywistego BagObjectType (m.in. 0x0510 = fat WhiteBag zapisany dawniej jako RedBag)
+        if (RepairMisclassifiedPhysicalBags())
+            needsSave = true;
+
         if (needsSave)
             SaveAsync();
 
@@ -202,6 +206,33 @@ public partial class TrackerStateService
             {
                 l.BagType = DropType.EventWhite;
                 l.IsShiny = true;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    private bool RepairMisclassifiedPhysicalBags()
+    {
+        bool changed = false;
+        foreach (var l in Data.LootHistory)
+        {
+            BagType? expected = l.BagObjectType switch
+            {
+                0x0507 or 0x06BA => BagType.PurpleBag,
+                0x0508 or 0x06BB => BagType.EggBag,
+                0x0509 or 0x06BD => BagType.CyanBag,
+                0x050B or 0x06BE => BagType.BlueBag,
+                0x050C or 0x0510 => BagType.WhiteBag,
+                0x050E or 0x06BC => BagType.GoldBag,
+                0x050F or 0x06BF => BagType.OrangeBag,
+                0x06AC or 0x06C0 => BagType.RedBag,
+                _ => null
+            };
+
+            if (expected.HasValue && l.PhysicalBag != expected.Value)
+            {
+                l.PhysicalBag = expected.Value;
                 changed = true;
             }
         }

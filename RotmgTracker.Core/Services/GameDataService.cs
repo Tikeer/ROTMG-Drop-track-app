@@ -114,27 +114,35 @@ public class GameDataService
 
     private readonly Dictionary<int, BagType> _bagContainers = new()
     {
-        { 0x0500, BagType.BrownBag },
-        { 0x0506, BagType.PinkBag },
-        { 0x0507, BagType.PurpleBag },
-        { 0x0508, BagType.EggBag },
-        { 0x0509, BagType.CyanBag },
-        { 0x050B, BagType.BlueBag },
-        { 0x050C, BagType.WhiteBag },
-        { 0x050E, BagType.GoldBag },   // POTWIERDZONE: Tarot Card Pack (XmlBag=7)
-        { 0x050F, BagType.OrangeBag }, // POTWIERDZONE: ST (Bloodstone Ring) i Mystery Chest (XmlBag=8)
-        { 0x0510, BagType.RedBag },    // HIPOTEZA: nigdy niewidziany w capture (czerwone bagi to 0x06AC / 0x06C0)
+        // Zwykłe worki (potwierdzone 100% w resources.assets XML: "Loot Bag 0..9")
+        { 0x0500, BagType.BrownBag },  // Loot Bag 0
+        { 0x0506, BagType.PinkBag },   // Loot Bag 1
+        { 0x0507, BagType.PurpleBag }, // Loot Bag 2
+        { 0x0508, BagType.EggBag },    // Loot Bag 3
+        { 0x0509, BagType.CyanBag },   // Loot Bag 4
+        { 0x050B, BagType.BlueBag },   // Loot Bag 5
+        { 0x050C, BagType.WhiteBag },  // Loot Bag 6
+        { 0x050E, BagType.GoldBag },   // Loot Bag 7
+        { 0x050F, BagType.OrangeBag }, // Loot Bag 8 (ST)
+        { 0x06AC, BagType.RedBag },    // Loot Bag 9 (Tops)
 
-        // Bagi z loot bonusem (fat) - POTWIERDZONE z zawartości (capture 2026-11-17)
-        { 0x06AD, BagType.BrownBag },
-        { 0x06AE, BagType.PinkBag },
-        { 0x06BA, BagType.PurpleBag },
-        { 0x06BB, BagType.EggBag },
-        { 0x06BD, BagType.CyanBag },
-        { 0x06BE, BagType.BlueBag },
-        { 0x06AC, BagType.RedBag },    // Dominion Armor (White Snake)
-        { 0x06C0, BagType.RedBag }     // T7 ring + T14 staff (Oryx's Sanctuary)
+        // Worki Boost / fat (potwierdzone 100% w resources.assets XML: "Loot Bag 0..9 Boost")
+        { 0x06AD, BagType.BrownBag },  // Loot Bag 0 Boost
+        { 0x06AE, BagType.PinkBag },   // Loot Bag 1 Boost
+        { 0x06BA, BagType.PurpleBag }, // Loot Bag 2 Boost
+        { 0x06BB, BagType.EggBag },    // Loot Bag 3 Boost
+        { 0x06BD, BagType.CyanBag },   // Loot Bag 4 Boost
+        { 0x06BE, BagType.BlueBag },   // Loot Bag 5 Boost
+        { 0x0510, BagType.WhiteBag },  // Loot Bag 6 Boost (fat white bag!)
+        { 0x06BC, BagType.GoldBag },   // Loot Bag 7 Boost (fat gold bag!)
+        { 0x06BF, BagType.OrangeBag }, // Loot Bag 8 Boost (fat orange/ST bag!)
+        { 0x06C0, BagType.RedBag }     // Loot Bag 9 Boost (fat red bag!)
     };
+
+    private static readonly HashSet<int> FatBagObjectTypes =
+    [
+        0x0510, 0x06AD, 0x06AE, 0x06BA, 0x06BB, 0x06BC, 0x06BD, 0x06BE, 0x06BF, 0x06C0
+    ];
 
     private static readonly HashSet<int> ValidEquipmentSlotTypes =
     [
@@ -196,7 +204,7 @@ public class GameDataService
         _portalCatalogPath = Path.Combine(_appDataDir, "portal_catalog_v4.json");
         _markCatalogPath = Path.Combine(_appDataDir, "mark_catalog_v4.json");
         _lootOnlyCatalogPath = Path.Combine(_appDataDir, "loot_only_catalog_v1.json");
-        _visualCatalogPath = Path.Combine(_appDataDir, "visual_catalog_v1.json");
+        _visualCatalogPath = Path.Combine(_appDataDir, "visual_catalog_v2.json");
         _enchantCatalogPath = Path.Combine(_appDataDir, "enchant_catalog_v1.json");
     }
 
@@ -640,11 +648,14 @@ public class GameDataService
         return;
     }
 
-    // 1c. Kontenery worków lootu (0x0500..0x06C0)
+    // 1c. Kontenery worków lootu (zwykłe + Boost/fat, 0x0500..0x06C0)
     if (_bagContainers.TryGetValue(objectType, out var knownBagType))
     {
         if (!string.IsNullOrWhiteSpace(texFile))
-            _bagSprites[objectType] = new BagSpriteMetadata(objectType, knownBagType, objectType >= 0x0600, texFile, texIndex);
+        {
+            bool isFat = FatBagObjectTypes.Contains(objectType) || idName.EndsWith(" Boost", StringComparison.OrdinalIgnoreCase);
+            _bagSprites[objectType] = new BagSpriteMetadata(objectType, knownBagType, isFat, texFile, texIndex);
+        }
         return;
     }
 
