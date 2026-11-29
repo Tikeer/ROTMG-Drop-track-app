@@ -11,7 +11,7 @@ public readonly record struct SpriteRect(int X, int Y, int W, int H);
 /// </summary>
 public sealed class SpriteAtlasService
 {
-    private const int ManifestVersion = 6;
+    private const int ManifestVersion = 7;
     private const int Padding = 1;
     private const string GuiAtlasSourceKey = "__GUI_ATLAS__";
 
@@ -303,11 +303,37 @@ public sealed class SpriteAtlasService
                 if (!assetsIndex.Textures.TryGetValue(texGroup.Key, out var texInfo))
                     continue;
 
+                int mainSrcStride = texInfo.Width * 4;
+
+                if (!string.IsNullOrWhiteSpace(texInfo.ExternalFileName))
+                {
+                    // Streamed main atlas in resources.assets.resS (standard on Windows RotMG Exalt builds)
+                    string dataDir = Path.GetDirectoryName(assetsPath) ?? string.Empty;
+                    string ressPath = Path.Combine(dataDir, Path.GetFileName(texInfo.ExternalFileName));
+                    if (!File.Exists(ressPath)) continue;
+
+                    using var rfs = new FileStream(ressPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    foreach (var p in texGroup)
+                    {
+                        int copyBytes = p.Src.W * 4;
+                        byte[] rowBuf = new byte[copyBytes];
+                        for (int dy = 0; dy < p.Src.H; dy++)
+                        {
+                            // Unity Texture2D pixels are bottom-up; flip Y to standard top-down PNG
+                            int srcRow = texInfo.Height - 1 - (p.Src.Y + dy);
+                            rfs.Position = texInfo.PixelDataOffset + (long)srcRow * mainSrcStride + p.Src.X * 4L;
+                            rfs.ReadExactly(rowBuf);
+                            ConvertRowToRgba32InPlace(rowBuf, texInfo.TextureFormat);
+                            int dstOffset = (p.Dest.Y + dy) * dstStride + p.Dest.X * 4;
+                            Buffer.BlockCopy(rowBuf, 0, atlasRgba, dstOffset, copyBytes);
+                        }
+                    }
+                    continue;
+                }
+
                 byte[] texBuffer = new byte[texInfo.PixelDataLength];
                 fs.Position = texInfo.PixelDataOffset;
                 fs.ReadExactly(texBuffer);
-
-                int mainSrcStride = texInfo.Width * 4;
 
                 foreach (var p in texGroup)
                 {
@@ -319,6 +345,8 @@ public sealed class SpriteAtlasService
                         int srcOffset = srcRow * mainSrcStride + p.Src.X * 4;
                         int dstOffset = (p.Dest.Y + dy) * dstStride + p.Dest.X * 4;
                         Buffer.BlockCopy(texBuffer, srcOffset, atlasRgba, dstOffset, copyBytes);
+                        if (texInfo.TextureFormat != 4)
+                            ConvertRowToRgba32InPlace(atlasRgba.AsSpan(dstOffset, copyBytes), texInfo.TextureFormat);
                     }
                 }
             }
@@ -357,7 +385,7 @@ public sealed class SpriteAtlasService
             AtlasHeight = atlasHeight;
             Revision++;
             IsReady = true;
-            StatusMessage = $"Built atlas ({entries.Count} sprites, {atlasWidth}x{atlasHeight}, {pngBytes.Length / 1024} KB in {sw.ElapsedMilliseconds} ms)";
+            StatusMessage = $"Built atlas ({entries.Count} sprites [{assetsIndex.Textures.Count} main atlases, {guiSprites.Count} UI], {atlasWidth}x{atlasHeight}, {pngBytes.Length / 1024} KB in {sw.ElapsedMilliseconds} ms)";
         }
 
         return true;
@@ -484,6 +512,27 @@ public sealed class SpriteAtlasService
 
     private static string MakeKey(string sheet, int index) => $"{sheet}:{index}";
     private static string MakeUiKey(string uiSpriteName) => $"ui:{uiSpriteName}";
+
+    private static void ConvertRowToRgba32InPlace(Span<byte> row, int textureFormat)
+    {
+        if (textureFormat == 4) return; // RGBA32
+        if (textureFormat == 5) // ARGB32 -> RGBA32
+        {
+            for (int i = 0; i + 3 < row.Length; i += 4)
+            {
+                byte a = row[i], r = row[i + 1], g = row[i + 2], b = row[i + 3];
+                row[i] = r; row[i + 1] = g; row[i + 2] = b; row[i + 3] = a;
+            }
+        }
+        else if (textureFormat == 14) // BGRA32 -> RGBA32
+        {
+            for (int i = 0; i + 3 < row.Length; i += 4)
+            {
+                byte b = row[i], r = row[i + 2];
+                row[i] = r; row[i + 2] = b;
+            }
+        }
+    }
 
     private static int NextPowerOfTwo(int v)
     {

@@ -19,6 +19,8 @@ public static class UnityAssetsReader
     private const int ClassIdSprite = 213;
     private const int ClassIdSpriteAtlas = 687078895;
     private const int TextureFormatRgba32 = 4;
+    private const int TextureFormatArgb32 = 5;
+    private const int TextureFormatBgra32 = 14;
 
     public sealed record TextureSliceInfo(
         string Name,
@@ -26,7 +28,8 @@ public static class UnityAssetsReader
         int Height,
         long PixelDataOffset,
         int PixelDataLength,
-        string? ExternalFileName = null);
+        string? ExternalFileName = null,
+        int TextureFormat = TextureFormatRgba32);
 
     public sealed record SourceSpriteEntry(int AtlasId, int X, int Y, int W, int H);
 
@@ -137,12 +140,9 @@ public static class UnityAssetsReader
 
             if (classId == ClassIdTexture2D)
             {
-                if (byteSize > 1_000_000 || byteSize is >= 140 and <= 260)
-                {
-                    long saved = fs.Position;
-                    TryReadTextureInfo(fs, br, dataOffset + byteStart, byteSize, index);
-                    fs.Position = saved;
-                }
+                long saved = fs.Position;
+                TryReadTextureInfo(fs, br, dataOffset + byteStart, byteSize, index);
+                fs.Position = saved;
             }
             else if (classId == ClassIdTextAsset && byteSize > 5_000_000)
             {
@@ -189,55 +189,33 @@ public static class UnityAssetsReader
         Align4(fs);
 
         long headerStart = fs.Position;
-        int headerInspectLen = (int)Math.Min(180, byteSize - (headerStart - objStart));
+        int headerInspectLen = (int)Math.Min(320, byteSize - (headerStart - objStart));
         byte[] hdr = br.ReadBytes(headerInspectLen);
         if (hdr.Length < 28) return;
 
         int width = BinaryPrimitives.ReadInt32LittleEndian(hdr.AsSpan(4, 4));
         int height = BinaryPrimitives.ReadInt32LittleEndian(hdr.AsSpan(8, 4));
         int textureFormat = BinaryPrimitives.ReadInt32LittleEndian(hdr.AsSpan(20, 4));
-        if (width <= 0 || height <= 0 || textureFormat != TextureFormatRgba32) return;
+        if (width <= 0 || height <= 0) return;
+        if (textureFormat is not (TextureFormatRgba32 or TextureFormatArgb32 or TextureFormatBgra32)) return;
 
         long expectedPixelBytes = (long)width * height * 4;
         if (expectedPixelBytes <= 0) return;
 
-        if (isGuiAtlas)
+        // Streamed Texture2D (used on Windows for mapObjects/characters/groundTiles AND on both OSes for GUI Atlas):
+        // StreamingInfo at end of header: uint64 offset, uint32 size, int32 pathLen, utf8 path ending in ".resS"
+        if (TryParseStreamedTextureInfo(hdr, name, width, height, expectedPixelBytes, textureFormat, out var streamedInfo))
         {
-            // Streamed Texture2D: StreamingInfo is at the end: uint64 offset, uint32 size, int32 pathLen, utf8 path (+ align4)
-            // Find "resources.assets.resS" (or any ".resS") inside hdr
-            byte[] ressMarker = ".resS"u8.ToArray();
-            int markerPos = hdr.AsSpan().IndexOf(ressMarker);
-            if (markerPos < 16) return;
-
-            // Walk back to the int32 string length right before the path string
-            int strEnd = markerPos + ressMarker.Length;
-            int pathLenPos = -1;
-            for (int probe = Math.Max(16, markerPos - 64); probe <= markerPos - 4; probe++)
-            {
-                int candidateLen = BinaryPrimitives.ReadInt32LittleEndian(hdr.AsSpan(probe, 4));
-                if (candidateLen == strEnd - (probe + 4))
-                {
-                    pathLenPos = probe;
-                    break;
-                }
-            }
-
-            if (pathLenPos < 12) return;
-            string externalFile = Encoding.UTF8.GetString(hdr, pathLenPos + 4, strEnd - (pathLenPos + 4));
-            uint streamSize = BinaryPrimitives.ReadUInt32LittleEndian(hdr.AsSpan(pathLenPos - 4, 4));
-            ulong streamOffset = BinaryPrimitives.ReadUInt64LittleEndian(hdr.AsSpan(pathLenPos - 12, 8));
-
-            if (streamSize == expectedPixelBytes)
-            {
-                index.GuiAtlasTexture = new TextureSliceInfo(
-                    name, width, height, (long)streamOffset, (int)streamSize, externalFile);
-            }
+            if (isGuiAtlas)
+                index.GuiAtlasTexture = streamedInfo;
+            else
+                index.Textures[name] = streamedInfo;
             return;
         }
 
-        if (expectedPixelBytes > byteSize) return;
+        if (isGuiAtlas || expectedPixelBytes > byteSize) return;
 
-        // Inline Texture2D: m_ImageData ends right before 16-byte StreamingInfo (offset=0, size=0, path="")
+        // Inline Texture2D (macOS): m_ImageData ends right before 16-byte StreamingInfo (offset=0, size=0, path="")
         long candidateLenPos = objStart + byteSize - 16 - expectedPixelBytes - 4;
         long pixelOffset = -1;
 
@@ -265,8 +243,46 @@ public static class UnityAssetsReader
 
         if (pixelOffset > 0 && pixelOffset + expectedPixelBytes <= objStart + byteSize)
         {
-            index.Textures[name] = new TextureSliceInfo(name, width, height, pixelOffset, (int)expectedPixelBytes);
+            index.Textures[name] = new TextureSliceInfo(name, width, height, pixelOffset, (int)expectedPixelBytes, null, textureFormat);
         }
+    }
+
+    private static bool TryParseStreamedTextureInfo(
+        byte[] hdr,
+        string name,
+        int width,
+        int height,
+        long expectedPixelBytes,
+        int textureFormat,
+        out TextureSliceInfo info)
+    {
+        info = null!;
+        byte[] ressMarker = ".resS"u8.ToArray();
+        int markerPos = hdr.AsSpan().IndexOf(ressMarker);
+        if (markerPos < 16) return false;
+
+        int strEnd = markerPos + ressMarker.Length;
+        int pathLenPos = -1;
+        for (int probe = Math.Max(16, markerPos - 96); probe <= markerPos - 4; probe++)
+        {
+            int candidateLen = BinaryPrimitives.ReadInt32LittleEndian(hdr.AsSpan(probe, 4));
+            if (candidateLen == strEnd - (probe + 4))
+            {
+                pathLenPos = probe;
+                break;
+            }
+        }
+
+        if (pathLenPos < 12) return false;
+
+        string externalFile = Encoding.UTF8.GetString(hdr, pathLenPos + 4, strEnd - (pathLenPos + 4));
+        uint streamSize = BinaryPrimitives.ReadUInt32LittleEndian(hdr.AsSpan(pathLenPos - 4, 4));
+        ulong streamOffset = BinaryPrimitives.ReadUInt64LittleEndian(hdr.AsSpan(pathLenPos - 12, 8));
+
+        if (streamSize < expectedPixelBytes) return false;
+
+        info = new TextureSliceInfo(name, width, height, (long)streamOffset, (int)expectedPixelBytes, externalFile, textureFormat);
+        return true;
     }
 
     private static void TryReadSpritesheetLocation(
