@@ -41,6 +41,8 @@ public static class UnityAssetsReader
         public Dictionary<string, TextureSliceInfo> Textures { get; } = new(StringComparer.OrdinalIgnoreCase);
         public long SpritesheetJsonOffset { get; set; }
         public int SpritesheetJsonLength { get; set; }
+        public long SpritesheetFlatOffset { get; set; }
+        public int SpritesheetFlatLength { get; set; }
         public TextureSliceInfo? GuiAtlasTexture { get; set; }
         public long GuiSpriteAtlasOffset { get; set; }
         public int GuiSpriteAtlasSize { get; set; }
@@ -144,7 +146,7 @@ public static class UnityAssetsReader
                 TryReadTextureInfo(fs, br, dataOffset + byteStart, byteSize, index);
                 fs.Position = saved;
             }
-            else if (classId == ClassIdTextAsset && byteSize > 5_000_000)
+            else if (classId == ClassIdTextAsset && byteSize > 100_000)
             {
                 long saved = fs.Position;
                 TryReadSpritesheetLocation(fs, br, dataOffset + byteStart, index);
@@ -296,15 +298,25 @@ public static class UnityAssetsReader
         if (nameLen <= 0 || nameLen > 64) return;
 
         string name = Encoding.UTF8.GetString(br.ReadBytes(nameLen));
-        if (!string.Equals(name, "spritesheet", StringComparison.Ordinal))
+        bool isJson = string.Equals(name, "spritesheet", StringComparison.OrdinalIgnoreCase);
+        bool isFlat = string.Equals(name, "spritesheetf", StringComparison.OrdinalIgnoreCase);
+        if (!isJson && !isFlat)
             return;
 
         Align4(fs);
-        int jsonLen = br.ReadInt32();
-        if (jsonLen <= 0) return;
+        int dataLen = br.ReadInt32();
+        if (dataLen <= 0) return;
 
-        index.SpritesheetJsonOffset = fs.Position;
-        index.SpritesheetJsonLength = jsonLen;
+        if (isFlat)
+        {
+            index.SpritesheetFlatOffset = fs.Position;
+            index.SpritesheetFlatLength = dataLen;
+        }
+        else
+        {
+            index.SpritesheetJsonOffset = fs.Position;
+            index.SpritesheetJsonLength = dataLen;
+        }
     }
 
     private static void TryReadSpriteAtlasLocation(
@@ -428,7 +440,9 @@ public static class UnityAssetsReader
     }
 
     /// <summary>
-    /// Parses the "spritesheet" JSON TextAsset into a lookup of (spriteSheetName, index) -> source atlas rect.
+    /// Parses the spritesheet lookup of (spriteSheetName, index) -> source atlas rect.
+    /// Prefers binary FlatBuffers "spritesheetf" (fast, works even on newer Exalt builds without JSON),
+    /// falling back to JSON "spritesheet" TextAsset if needed.
     /// Uses per-element aId (1 = groundTiles, 2 = characters, 4 = mapObjects), NOT sheet-level atlasId.
     /// For animatedSprites, prefers canonical idle frame (action == 0, direction == 0).
     /// </summary>
@@ -437,6 +451,13 @@ public static class UnityAssetsReader
         ParsedAssetsIndex index,
         HashSet<(string Sheet, int Index)> neededKeys)
     {
+        if (index.SpritesheetFlatOffset > 0 && index.SpritesheetFlatLength > 32)
+        {
+            var flatResult = ReadSpritesheetFlatBuffers(resourcesAssetsPath, index.SpritesheetFlatOffset, index.SpritesheetFlatLength, neededKeys);
+            if (flatResult.Count > 0)
+                return flatResult;
+        }
+
         var result = new Dictionary<(string Sheet, int Index), SourceSpriteEntry>();
         if (index.SpritesheetJsonOffset <= 0 || index.SpritesheetJsonLength <= 0)
             return result;
@@ -513,6 +534,146 @@ public static class UnityAssetsReader
         }
 
         return result;
+    }
+
+    private static Dictionary<(string Sheet, int Index), SourceSpriteEntry> ReadSpritesheetFlatBuffers(
+        string resourcesAssetsPath,
+        long offset,
+        int length,
+        HashSet<(string Sheet, int Index)> neededKeys)
+    {
+        var result = new Dictionary<(string Sheet, int Index), SourceSpriteEntry>();
+        byte[] buf = new byte[length];
+        using (var fs = new FileStream(resourcesAssetsPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            fs.Position = offset;
+            fs.ReadExactly(buf);
+        }
+
+        ReadOnlySpan<byte> b = buf;
+        if (b.Length < 16) return result;
+        int root = (int)BinaryPrimitives.ReadUInt32LittleEndian(b.Slice(0, 4));
+        if ((uint)root >= (uint)b.Length) return result;
+
+        // 1. Static sprites vector (root field 0)
+        int f0 = FbFieldOffset(b, root, 0);
+        if (f0 > 0)
+        {
+            (int vs, int vl) = FbVector(b, root + f0);
+            for (int i = 0; i < vl; i++)
+            {
+                int sh = vs + i * 4 + (int)BinaryPrimitives.ReadUInt32LittleEndian(b.Slice(vs + i * 4, 4));
+                int nf = FbFieldOffset(b, sh, 0);
+                int ef = FbFieldOffset(b, sh, 2);
+                if (nf == 0 || ef == 0) continue;
+
+                string sheetName = FbString(b, sh + nf);
+                int af = FbFieldOffset(b, sh, 1);
+                int sheetAtlasId = af > 0 ? (int)BinaryPrimitives.ReadUInt32LittleEndian(b.Slice(sh + af, 4)) : 4;
+
+                (int es, int el) = FbVector(b, sh + ef);
+                for (int j = 0; j < el; j++)
+                {
+                    int sp = es + j * 4 + (int)BinaryPrimitives.ReadUInt32LittleEndian(b.Slice(es + j * 4, 4));
+                    int pf = FbFieldOffset(b, sp, 0);
+                    if (pf == 0) continue;
+
+                    int ixf = FbFieldOffset(b, sp, 3);
+                    int idx = ixf > 0 ? (int)BinaryPrimitives.ReadUInt32LittleEndian(b.Slice(sp + ixf, 4)) : 0;
+                    if (!neededKeys.Contains((sheetName, idx))) continue;
+
+                    int aidf = FbFieldOffset(b, sp, 7);
+                    int aId = aidf > 0 ? (int)BinaryPrimitives.ReadUInt32LittleEndian(b.Slice(sp + aidf, 4)) : sheetAtlasId;
+
+                    // FlatBuffers Position struct layout verified 0/67605 mismatches: (float x, float y, float h, float w)
+                    int x = (int)MathF.Round(BinaryPrimitives.ReadSingleLittleEndian(b.Slice(sp + pf, 4)));
+                    int y = (int)MathF.Round(BinaryPrimitives.ReadSingleLittleEndian(b.Slice(sp + pf + 4, 4)));
+                    int h = (int)MathF.Round(BinaryPrimitives.ReadSingleLittleEndian(b.Slice(sp + pf + 8, 4)));
+                    int w = (int)MathF.Round(BinaryPrimitives.ReadSingleLittleEndian(b.Slice(sp + pf + 12, 4)));
+                    if (w > 0 && h > 0)
+                        result[(sheetName, idx)] = new SourceSpriteEntry(aId, x, y, w, h);
+                }
+            }
+        }
+
+        // 2. Animated sprites vector (root field 1)
+        var animPriority = new Dictionary<(string Sheet, int Index), int>();
+        int f1 = FbFieldOffset(b, root, 1);
+        if (f1 > 0)
+        {
+            (int vs, int vl) = FbVector(b, root + f1);
+            for (int i = 0; i < vl; i++)
+            {
+                int an = vs + i * 4 + (int)BinaryPrimitives.ReadUInt32LittleEndian(b.Slice(vs + i * 4, 4));
+                int nf = FbFieldOffset(b, an, 0);
+                int sdf = FbFieldOffset(b, an, 5);
+                if (nf == 0 || sdf == 0) continue;
+
+                string sheetName = FbString(b, an + nf);
+                int ixf = FbFieldOffset(b, an, 1);
+                int idx = ixf > 0 ? (int)BinaryPrimitives.ReadUInt32LittleEndian(b.Slice(an + ixf, 4)) : 0;
+
+                var key = (sheetName, idx);
+                if (!neededKeys.Contains(key)) continue;
+
+                int dirf = FbFieldOffset(b, an, 3);
+                int actf = FbFieldOffset(b, an, 4);
+                int direction = dirf > 0 ? (int)BinaryPrimitives.ReadUInt32LittleEndian(b.Slice(an + dirf, 4)) : 0;
+                int action = actf > 0 ? (int)BinaryPrimitives.ReadUInt32LittleEndian(b.Slice(an + actf, 4)) : 0;
+                int priority = (action, direction) switch
+                {
+                    (0, 0) => 4,
+                    (0, 2) => 3,
+                    (0, _) => 2,
+                    _ => 1
+                };
+
+                if (animPriority.TryGetValue(key, out int existingPrio) && existingPrio >= priority)
+                    continue;
+
+                int sp = an + sdf + (int)BinaryPrimitives.ReadUInt32LittleEndian(b.Slice(an + sdf, 4));
+                int pf = FbFieldOffset(b, sp, 0);
+                if (pf == 0) continue;
+
+                int aidf = FbFieldOffset(b, sp, 7);
+                int aId = aidf > 0 ? (int)BinaryPrimitives.ReadUInt32LittleEndian(b.Slice(sp + aidf, 4)) : 2;
+                int x = (int)MathF.Round(BinaryPrimitives.ReadSingleLittleEndian(b.Slice(sp + pf, 4)));
+                int y = (int)MathF.Round(BinaryPrimitives.ReadSingleLittleEndian(b.Slice(sp + pf + 4, 4)));
+                int h = (int)MathF.Round(BinaryPrimitives.ReadSingleLittleEndian(b.Slice(sp + pf + 8, 4)));
+                int w = (int)MathF.Round(BinaryPrimitives.ReadSingleLittleEndian(b.Slice(sp + pf + 12, 4)));
+                if (w > 0 && h > 0)
+                {
+                    animPriority[key] = priority;
+                    result[key] = new SourceSpriteEntry(aId, x, y, w, h);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private static int FbFieldOffset(ReadOnlySpan<byte> b, int tablePos, int fieldIndex)
+    {
+        int vt = tablePos - BinaryPrimitives.ReadInt32LittleEndian(b.Slice(tablePos, 4));
+        if ((uint)vt + 4 > (uint)b.Length) return 0;
+        ushort vlen = BinaryPrimitives.ReadUInt16LittleEndian(b.Slice(vt, 2));
+        int slot = 4 + fieldIndex * 2;
+        if (slot + 2 > vlen) return 0;
+        return BinaryPrimitives.ReadUInt16LittleEndian(b.Slice(vt + slot, 2));
+    }
+
+    private static (int Start, int Length) FbVector(ReadOnlySpan<byte> b, int fieldPos)
+    {
+        int vec = fieldPos + (int)BinaryPrimitives.ReadUInt32LittleEndian(b.Slice(fieldPos, 4));
+        int len = (int)BinaryPrimitives.ReadUInt32LittleEndian(b.Slice(vec, 4));
+        return (vec + 4, len);
+    }
+
+    private static string FbString(ReadOnlySpan<byte> b, int fieldPos)
+    {
+        int s = fieldPos + (int)BinaryPrimitives.ReadUInt32LittleEndian(b.Slice(fieldPos, 4));
+        int len = (int)BinaryPrimitives.ReadUInt32LittleEndian(b.Slice(s, 4));
+        return Encoding.UTF8.GetString(b.Slice(s + 4, len));
     }
 
     public static string? AtlasIdToTextureName(int atlasId) => atlasId switch

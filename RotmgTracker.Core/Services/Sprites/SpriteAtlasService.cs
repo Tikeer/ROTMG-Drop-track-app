@@ -11,7 +11,7 @@ public readonly record struct SpriteRect(int X, int Y, int W, int H);
 /// </summary>
 public sealed class SpriteAtlasService
 {
-    private const int ManifestVersion = 7;
+    private const int ManifestVersion = 8;
     private const int Padding = 1;
     private const string GuiAtlasSourceKey = "__GUI_ATLAS__";
 
@@ -385,7 +385,10 @@ public sealed class SpriteAtlasService
             AtlasHeight = atlasHeight;
             Revision++;
             IsReady = true;
-            StatusMessage = $"Built atlas ({entries.Count} sprites [{assetsIndex.Textures.Count} main atlases, {guiSprites.Count} UI], {atlasWidth}x{atlasHeight}, {pngBytes.Length / 1024} KB in {sw.ElapsedMilliseconds} ms)";
+            string diag = resolved.Count == 0
+                ? $" [sheetJ={assetsIndex.SpritesheetJsonLength}, sheetF={assetsIndex.SpritesheetFlatLength}, req={neededKeys.Count}]"
+                : string.Empty;
+            StatusMessage = $"Built atlas ({entries.Count} sprites [{assetsIndex.Textures.Count} main atlases, {guiSprites.Count} UI]{diag}, {atlasWidth}x{atlasHeight}, {pngBytes.Length / 1024} KB in {sw.ElapsedMilliseconds} ms)";
         }
 
         return true;
