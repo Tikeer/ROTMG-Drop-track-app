@@ -239,6 +239,38 @@ public partial class TrackerStateService
         return changed;
     }
 
+    /// <summary>
+    /// Naprawia w historii dropy z Gold Baga (XmlBag == 7: Schematic x1, skiny, engravingi, tarot itp.),
+    /// które wcześniej zapisały się jako DropType.Other zamiast DropType.BPs ("Gold Bag").
+    /// Nie dotyka potionów ani marków dzielących ten sam worek (mają XmlBag != 7).
+    /// </summary>
+    public void RepairGoldBagDrops(GameDataService gameData)
+    {
+        using var guard = LockState();
+        bool changed = false;
+
+        foreach (var l in Data.LootHistory)
+        {
+            if (l.BagType != DropType.Other || l.ItemId <= 0)
+                continue;
+
+            if (gameData.TryGetItem(l.ItemId, out var meta) && meta.BagTypeId == 7)
+            {
+                l.BagType = DropType.BPs;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            foreach (var ch in Data.ActiveCharacters.Concat(Data.Graveyard))
+                RecalculateCharacterDrops(ch);
+            RecalculateAllRarityScores();
+            SaveAsync();
+            NotifyStateChanged();
+        }
+    }
+
     private void RecalculateAllRarityScores()
     {
         foreach (var l in Data.LootHistory)

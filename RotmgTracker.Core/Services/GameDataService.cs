@@ -896,7 +896,8 @@ public class GameDataService
     {
         if (isShiny) return DropType.Shiny;
 
-        if (name.Contains("Schematic", StringComparison.OrdinalIgnoreCase) ||
+        if (xmlBagType == 7 ||
+            name.Contains("Schematic", StringComparison.OrdinalIgnoreCase) ||
             name.Contains("Blueprint", StringComparison.OrdinalIgnoreCase))
             return DropType.BPs;
 

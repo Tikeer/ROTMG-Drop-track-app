@@ -826,6 +826,11 @@ public class RotmgStreamProcessor
                     effectiveQuality = itemMeta.Quality;
                     isShiny = itemMeta.IsShiny;
 
+                    // Przedmioty z Gold Baga (XmlBag == 7: Schematic x1, Skin, Pet Skin, Tarot, Engraving, itp.)
+                    // pochodzące z katalogu loot-only mają Quality == Other — zliczamy je do licznika "Gold Bag" (DropType.BPs).
+                    if (effectiveQuality == DropType.Other && itemMeta.BagTypeId == 7)
+                        effectiveQuality = DropType.BPs;
+
                     // Shiny zachowuje kategorię bazową z XML (biały -> Regular/Legendary White, ST) i dostaje flagę IsShiny;
                     // licznik Shiny liczy IsShiny, więc jeden drop zalicza się w obu kategoriach
                     if (isShiny && effectiveQuality == DropType.Shiny)
