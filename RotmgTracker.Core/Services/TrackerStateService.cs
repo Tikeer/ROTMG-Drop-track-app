@@ -38,6 +38,9 @@ public partial class TrackerStateService
     public int AccountStars { get; private set; }
     public int AccountGold { get; private set; }
     public const string DefaultSeasonTag = "S31";
+    public const string DefaultDreamSetFolder = "Default";
+    public List<string> DreamSetFolders { get; private set; } = [DefaultDreamSetFolder];
+    public string ActiveDreamSetFolder { get; private set; } = DefaultDreamSetFolder;
     private bool _seasonTagsMigrated;
 
     public string CurrentSeasonTag { get; private set; } = DefaultSeasonTag;
@@ -163,6 +166,54 @@ public partial class TrackerStateService
             catch { }
         }
 
+        var dreamMetaSetting = db.Settings.FirstOrDefault(s => s.Key == "DreamSetMeta");
+        if (dreamMetaSetting != null && !string.IsNullOrWhiteSpace(dreamMetaSetting.Value))
+        {
+            try
+            {
+                var dm = System.Text.Json.JsonSerializer.Deserialize<DreamSetMetaDto>(dreamMetaSetting.Value);
+                if (dm != null)
+                {
+                    var folders = new List<string> { DefaultDreamSetFolder };
+                    if (dm.Folders != null)
+                    {
+                        foreach (var f in dm.Folders)
+                        {
+                            string clean = (f ?? string.Empty).Trim();
+                            if (!string.IsNullOrEmpty(clean) && !folders.Contains(clean, StringComparer.OrdinalIgnoreCase))
+                                folders.Add(clean);
+                        }
+                    }
+                    DreamSetFolders = folders;
+
+                    if (dm.ItemFolders != null)
+                    {
+                        foreach (var w in Data.Wishlist)
+                        {
+                            if (dm.ItemFolders.TryGetValue(w.Id.ToString(), out var f) && !string.IsNullOrWhiteSpace(f))
+                            {
+                                string clean = f.Trim();
+                                w.FolderName = clean;
+                                if (!DreamSetFolders.Contains(clean, StringComparer.OrdinalIgnoreCase))
+                                    DreamSetFolders.Add(clean);
+                            }
+                            else
+                            {
+                                w.FolderName = DefaultDreamSetFolder;
+                            }
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(dm.ActiveFolder) &&
+                        (dm.ActiveFolder == "__ALL__" || DreamSetFolders.Contains(dm.ActiveFolder, StringComparer.OrdinalIgnoreCase)))
+                    {
+                        ActiveDreamSetFolder = dm.ActiveFolder;
+                    }
+                }
+            }
+            catch { }
+        }
+
         var seasonSetting = db.Settings.FirstOrDefault(s => s.Key == "CurrentSeasonTag");
         if (seasonSetting != null && IsValidSeasonTag(seasonSetting.Value))
             CurrentSeasonTag = seasonSetting.Value;
@@ -266,6 +317,36 @@ public partial class TrackerStateService
             foreach (var ch in Data.ActiveCharacters.Concat(Data.Graveyard))
                 RecalculateCharacterDrops(ch);
             RecalculateAllRarityScores();
+            SaveAsync();
+            NotifyStateChanged();
+        }
+    }
+
+    /// <summary>
+    /// Naprawia stare cele Dream Set, które miały przypisane "Oryx's Castle" zanim rozdzielono Oryx's Castle / Oryx's Chamber / Wine Cellar
+    /// (np. Mercy's Bane -> Wine Cellar), żeby licznik "Runs since added" od razu pokazywał właściwe runy.
+    /// </summary>
+    public void RepairWishlistDungeonSources(ItemSourceService itemSources)
+    {
+        using var guard = LockState();
+        bool changed = false;
+
+        foreach (var w in Data.Wishlist)
+        {
+            if (!string.Equals(w.TargetDungeonName, "Oryx's Castle", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            string? resolved = itemSources.GetPrimaryDungeonForItem(w.ItemName);
+            if (!string.IsNullOrWhiteSpace(resolved) &&
+                !string.Equals(resolved, "Oryx's Castle", StringComparison.OrdinalIgnoreCase))
+            {
+                w.TargetDungeonName = resolved;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
             SaveAsync();
             NotifyStateChanged();
         }
@@ -706,11 +787,18 @@ public partial class TrackerStateService
             (target.CompletedAt == null || r.CompletedAt <= target.CompletedAt));
     }
 
-    public void AddWishlistTarget(string itemName, string dungeonName, ItemRarity minRarity, bool requireShiny, double dropRate, int itemId = 0)
+    public void AddWishlistTarget(string itemName, string dungeonName, ItemRarity minRarity, bool requireShiny, double dropRate, int itemId = 0, string? folderName = null)
     {
         if (string.IsNullOrWhiteSpace(itemName)) return;
 
         using var guard = LockState();
+
+        string folder = string.IsNullOrWhiteSpace(folderName) || folderName == "__ALL__"
+            ? DefaultDreamSetFolder
+            : folderName.Trim();
+
+        if (!DreamSetFolders.Contains(folder, StringComparer.OrdinalIgnoreCase))
+            DreamSetFolders.Add(folder);
 
         Data.Wishlist.Insert(0, new WishlistTarget
         {
@@ -719,11 +807,73 @@ public partial class TrackerStateService
             TargetDungeonName = string.IsNullOrWhiteSpace(dungeonName) ? "Any Dungeon" : dungeonName.Trim(),
             MinimumRarity = minRarity,
             RequireShiny = requireShiny,
-            EstimatedDropRate = Math.Clamp(dropRate, 0.0001, 1.0)
+            EstimatedDropRate = Math.Clamp(dropRate, 0.0001, 1.0),
+            FolderName = folder
         });
 
         SaveAsync();
         NotifyStateChanged();
+    }
+
+    public void SetActiveDreamSetFolder(string folderName)
+    {
+        using var guard = LockState();
+        if (folderName == "__ALL__" || DreamSetFolders.Contains(folderName, StringComparer.OrdinalIgnoreCase))
+        {
+            ActiveDreamSetFolder = folderName;
+            SaveAsync();
+            NotifyStateChanged();
+        }
+    }
+
+    public void CreateDreamSetFolder(string name)
+    {
+        string clean = (name ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(clean) || clean == "__ALL__") return;
+
+        using var guard = LockState();
+        var existing = DreamSetFolders.FirstOrDefault(f => string.Equals(f, clean, StringComparison.OrdinalIgnoreCase));
+        if (existing != null)
+        {
+            ActiveDreamSetFolder = existing;
+        }
+        else
+        {
+            DreamSetFolders.Add(clean);
+            ActiveDreamSetFolder = clean;
+        }
+        SaveAsync();
+        NotifyStateChanged();
+    }
+
+    public void DeleteDreamSetFolder(string folderName)
+    {
+        if (string.IsNullOrWhiteSpace(folderName) ||
+            string.Equals(folderName, DefaultDreamSetFolder, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        using var guard = LockState();
+        DreamSetFolders.RemoveAll(f => string.Equals(f, folderName, StringComparison.OrdinalIgnoreCase));
+        foreach (var w in Data.Wishlist)
+        {
+            if (string.Equals(w.FolderName, folderName, StringComparison.OrdinalIgnoreCase))
+                w.FolderName = DefaultDreamSetFolder;
+        }
+        if (string.Equals(ActiveDreamSetFolder, folderName, StringComparison.OrdinalIgnoreCase))
+            ActiveDreamSetFolder = DefaultDreamSetFolder;
+
+        SaveAsync();
+        NotifyStateChanged();
+    }
+
+    public void RemoveWishlistTarget(Guid id)
+    {
+        using var guard = LockState();
+        if (Data.Wishlist.RemoveAll(w => w.Id == id) > 0)
+        {
+            SaveAsync();
+            NotifyStateChanged();
+        }
     }
 
     public void HandleNexusPlayerDetected(string accountName, RotmgClass charClass, bool isSeasonal, int rotmgCharId = 0)
@@ -1293,6 +1443,7 @@ public partial class TrackerStateService
         int accountStars;
         int accountGold;
         string equipMetaJson;
+        string dreamMetaJson;
 
         // Krótki lock: tylko migawka stanu. Postacie kopiowane głęboko (sniffer zmienia ich słowniki),
         // reszta to listy referencji - zmiana rekordu w trakcie zapisu wywoła kolejny SaveAsync.
@@ -1320,6 +1471,16 @@ public partial class TrackerStateService
                     equipMeta[ch.Id.ToString()] = new CharacterEquipMetaDto(ch.EquipmentRarities, ch.EquipmentEnchants);
             }
             equipMetaJson = equipMeta.Count > 0 ? System.Text.Json.JsonSerializer.Serialize(equipMeta) : string.Empty;
+
+            var itemFolders = new Dictionary<string, string>();
+            foreach (var w in wishlist)
+            {
+                if (!string.IsNullOrWhiteSpace(w.FolderName) && !string.Equals(w.FolderName, DefaultDreamSetFolder, StringComparison.OrdinalIgnoreCase))
+                    itemFolders[w.Id.ToString()] = w.FolderName;
+            }
+            dreamMetaJson = (DreamSetFolders.Count > 1 || itemFolders.Count > 0 || ActiveDreamSetFolder != DefaultDreamSetFolder)
+                ? System.Text.Json.JsonSerializer.Serialize(new DreamSetMetaDto(ActiveDreamSetFolder, DreamSetFolders.ToList(), itemFolders))
+                : string.Empty;
         }
 
         // Zapisy do bazy wykluczają się wzajemnie (SaveAsync, Backup, Import), ale nie blokują renderu
@@ -1352,6 +1513,8 @@ public partial class TrackerStateService
             db.Settings.Add(new AppSetting { Key = "AccountGold", Value = accountGold.ToString() });
             if (!string.IsNullOrEmpty(equipMetaJson))
                 db.Settings.Add(new AppSetting { Key = "CharacterEquipMeta", Value = equipMetaJson });
+            if (!string.IsNullOrEmpty(dreamMetaJson))
+                db.Settings.Add(new AppSetting { Key = "DreamSetMeta", Value = dreamMetaJson });
             if (seasonTagsMigrated)
                 db.Settings.Add(new AppSetting { Key = "SeasonTagsMigrated", Value = "1" });
             if (legacyCountersRestored)
@@ -1366,4 +1529,5 @@ public partial class TrackerStateService
     }
 
     private sealed record CharacterEquipMetaDto(int[] Rarities, string[] Enchants);
+    private sealed record DreamSetMetaDto(string ActiveFolder, List<string> Folders, Dictionary<string, string> ItemFolders);
 }

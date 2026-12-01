@@ -62,6 +62,7 @@ public class TrackerDbContext : DbContext
 
         modelBuilder.Entity<CharacterSession>().Ignore(c => c.EquipmentRarities);
         modelBuilder.Entity<CharacterSession>().Ignore(c => c.EquipmentEnchants);
+        modelBuilder.Entity<WishlistTarget>().Ignore(w => w.FolderName);
 
         modelBuilder.Entity<CharacterSession>()
             .Property(c => c.ExaltBonuses)

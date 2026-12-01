@@ -433,6 +433,18 @@ public class GameDataService
             {
                 return Math.Max(portal.GraveDifficulty, mapInfoDifficulty);
             }
+
+            // Portale Oryxa mają w XML DungeonDifficulty=0 mimo rzeczywistych graves z MapInfo
+            double knownFallback = normalized.ToLowerInvariant() switch
+            {
+                "wine cellar" => 6.0,
+                "oryx's chamber" => 4.5,
+                "oryx's castle" => 4.5,
+                "oryx's sanctuary" => 9.5,
+                _ => 0
+            };
+            if (knownFallback > 0)
+                return Math.Max(knownFallback, mapInfoDifficulty);
         }
 
         return mapInfoDifficulty > 0 ? mapInfoDifficulty : 3.0;

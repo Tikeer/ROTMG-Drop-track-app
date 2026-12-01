@@ -26,9 +26,31 @@
 else
 {
 <div class="settings-grid">
-    <!-- GENERAL & SEASON -->
+    <!-- GENERAL, APPEARANCE & SEASON -->
     <div class="settings-card">
-        <h3 class="settings-card-title">General &amp; Season</h3>
+        <h3 class="settings-card-title">General &amp; Appearance</h3>
+
+        <div class="settings-row settings-row-stack">
+            <div class="settings-row-info">
+                <div class="settings-row-label">Color Theme</div>
+                <div class="settings-row-desc">Switch between clean dark, light, warm obsidian gold, or forest slate themes.</div>
+            </div>
+            <div class="theme-picker-grid">
+                @foreach (var th in ThemeOptions)
+                {
+                    bool selected = string.Equals(UiSettings.Theme, th.Key, StringComparison.OrdinalIgnoreCase);
+                    <button type="button"
+                            class="theme-card @(selected ? "is-selected" : "")"
+                            @onclick="() => UiSettings.Theme = th.Key">
+                        <span class="theme-swatch" style="background: @th.Bg; border-color: @th.Accent;">
+                            <span class="theme-swatch-card" style="background: @th.Card;"></span>
+                            <span class="theme-swatch-dot" style="background: @th.Accent;"></span>
+                        </span>
+                        <span class="theme-card-name">@th.Label</span>
+                    </button>
+                }
+            </div>
+        </div>
 
         <div class="settings-row">
             <div class="settings-row-info">
@@ -228,6 +250,14 @@ else
 
 @code {
     [Parameter] public EventCallback<string> OnSetTab { get; set; }
+
+    private static readonly (string Key, string Label, string Bg, string Card, string Accent)[] ThemeOptions =
+    [
+        ("dark",     "Midnight Dark", "#09090b", "#18181f", "#38bdf8"),
+        ("light",    "Daylight Light", "#f1f5f9", "#ffffff", "#0284c7"),
+        ("obsidian", "Obsidian Gold", "#0c0a08", "#1a1612", "#f59e0b"),
+        ("emerald",  "Forest Slate",  "#08110e", "#12211b", "#10b981")
+    ];
 
     private static readonly (BagType Bag, int ObjectType, string Label)[] TrackableBagOptions =
     [

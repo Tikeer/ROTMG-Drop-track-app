@@ -3720,3 +3720,532 @@ input, select { user-select: text; }
     border-color: var(--border-hover);
     opacity: 1;
 }
+
+/* ===== Dream Set Folders, Slot Filter & Dungeon Counter Pills ===== */
+.dream-folders-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 8px;
+}
+
+.dream-folder-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 7px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    background: var(--bg-main);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+
+.dream-folder-tab:hover {
+    border-color: var(--border-hover);
+    color: var(--text-primary);
+}
+
+.dream-folder-tab.active {
+    background: rgba(56, 189, 248, 0.14);
+    border-color: var(--accent-white);
+    color: var(--accent-white);
+}
+
+.dream-folder-del {
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-size: 0.9rem;
+    line-height: 1;
+    padding: 0 2px;
+    cursor: pointer;
+    opacity: 0.75;
+}
+
+.dream-folder-del:hover {
+    color: var(--accent-danger);
+    opacity: 1;
+}
+
+.dream-folder-tag {
+    font-size: 0.64rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.dream-slot-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 8px;
+}
+
+.dream-slot-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    background: var(--bg-main);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+
+.dream-slot-btn:hover {
+    border-color: var(--border-hover);
+    color: var(--text-primary);
+}
+
+.dream-slot-btn.active {
+    background: var(--accent-white);
+    border-color: var(--accent-white);
+    color: #09090b;
+}
+
+.dream-slot-btn.active .dream-pill-cnt {
+    background: rgba(0, 0, 0, 0.2);
+    color: #09090b;
+}
+
+.dream-dungeon-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.dream-dungeon-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    background: var(--bg-main);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    cursor: pointer;
+    max-width: 100%;
+    transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+
+.dream-dungeon-pill:hover {
+    border-color: var(--border-hover);
+    color: var(--text-primary);
+}
+
+.dream-dungeon-pill.active {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: var(--accent-gold);
+    color: var(--accent-gold);
+}
+
+.dream-dungeon-pill-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 150px;
+}
+
+.dream-pill-cnt {
+    font-size: 0.67rem;
+    font-weight: 700;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: rgba(128, 128, 140, 0.2);
+    color: inherit;
+    line-height: 1.4;
+}
+
+/* ===== Theme Picker Swatches (Settings) ===== */
+.theme-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    gap: 8px;
+}
+
+.theme-card {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: var(--bg-main);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.theme-card:hover {
+    border-color: var(--border-hover);
+}
+
+.theme-card.is-selected {
+    border-color: var(--accent-white);
+    background: rgba(56, 189, 248, 0.12);
+}
+
+.theme-swatch {
+    width: 28px;
+    height: 20px;
+    border-radius: 5px;
+    border: 1.5px solid var(--border-hover);
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 3px;
+    flex-shrink: 0;
+}
+
+.theme-swatch-card {
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+}
+
+.theme-swatch-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+}
+
+.theme-card-name {
+    white-space: nowrap;
+}
+
+/* =========================================================================
+   COLOR THEMES: Daylight Light, Obsidian Gold, Forest Slate (no purple!)
+   ========================================================================= */
+
+/* --- OBSIDIAN GOLD (warm RotMG charcoal + royal gold) --- */
+.theme-obsidian {
+    --bg-main: #0c0a08;
+    --bg-sidebar: #110e0b;
+    --bg-card: #16130f;
+    --bg-card-hover: #1f1a14;
+    --border-subtle: #2c241b;
+    --border-hover: #46392a;
+    --text-primary: #f5efe6;
+    --text-muted: #a89b88;
+    --accent-white: #f59e0b;
+    --accent-gold: #fbbf24;
+    --bg-input: #1e1913;
+    --border-color: #3a2f22;
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+}
+
+.theme-obsidian .hamburger-btn,
+.theme-obsidian .nav-item.active {
+    background: #221c15;
+    border-color: #3a2f22;
+}
+
+.theme-obsidian .nav-item:hover:not(.disabled) {
+    background: #1b1611;
+}
+
+.theme-obsidian .exalt-popover,
+.theme-obsidian .attributes-popover,
+.theme-obsidian .custom-dropdown-menu,
+.theme-obsidian .autocomplete-menu,
+.theme-obsidian .modal-card,
+.theme-obsidian .rotmg-tooltip,
+.theme-obsidian .collection-rich-tooltip {
+    background: #17130f;
+    border-color: #46392a;
+}
+
+.theme-obsidian .btn-primary {
+    background: #d97706;
+    border-color: #f59e0b;
+    color: #ffffff;
+}
+
+.theme-obsidian .btn-primary:hover {
+    background: #b45309;
+}
+
+.theme-obsidian .trophy-tile,
+.theme-obsidian .item-slot,
+.theme-obsidian .tiered-tier-line {
+    background: #120f0c;
+}
+
+/* --- FOREST SLATE (deep pine slate + crisp emerald) --- */
+.theme-emerald {
+    --bg-main: #08110e;
+    --bg-sidebar: #0c1713;
+    --bg-card: #101e19;
+    --bg-card-hover: #162922;
+    --border-subtle: #1f362d;
+    --border-hover: #2f5245;
+    --text-primary: #ecfdf5;
+    --text-muted: #93b3a6;
+    --accent-white: #10b981;
+    --accent-green: #34d399;
+    --bg-input: #14261f;
+    --border-color: #274539;
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+}
+
+.theme-emerald .hamburger-btn,
+.theme-emerald .nav-item.active {
+    background: #162a23;
+    border-color: #274539;
+}
+
+.theme-emerald .nav-item:hover:not(.disabled) {
+    background: #12231d;
+}
+
+.theme-emerald .exalt-popover,
+.theme-emerald .attributes-popover,
+.theme-emerald .custom-dropdown-menu,
+.theme-emerald .autocomplete-menu,
+.theme-emerald .modal-card,
+.theme-emerald .rotmg-tooltip,
+.theme-emerald .collection-rich-tooltip {
+    background: #0f1d18;
+    border-color: #2f5245;
+}
+
+.theme-emerald .btn-primary {
+    background: #059669;
+    border-color: #10b981;
+    color: #ffffff;
+}
+
+.theme-emerald .btn-primary:hover {
+    background: #047857;
+}
+
+.theme-emerald .trophy-tile,
+.theme-emerald .item-slot,
+.theme-emerald .tiered-tier-line {
+    background: #0c1713;
+}
+
+/* --- DAYLIGHT LIGHT (clean crisp light mode, high contrast everywhere) --- */
+.theme-light {
+    --bg-main: #f1f5f9;
+    --bg-sidebar: #ffffff;
+    --bg-card: #ffffff;
+    --bg-card-hover: #f8fafc;
+    --border-subtle: #e2e8f0;
+    --border-hover: #cbd5e1;
+    --text-primary: #0f172a;
+    --text-muted: #475569;
+    --accent-white: #0284c7;
+    --accent-st: #ea580c;
+    --accent-green: #16a34a;
+    --accent-danger: #dc2626;
+    --accent-purple: #7c3aed;
+    --accent-gold: #b45309;
+    --bg-input: #f8fafc;
+    --border-color: #cbd5e1;
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+}
+
+.theme-light ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+}
+
+.theme-light ::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+.theme-light .hamburger-btn {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.theme-light .hamburger-btn:hover {
+    background: #e2e8f0;
+}
+
+.theme-light .nav-item:hover:not(.disabled) {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.theme-light .nav-item.active {
+    background: #e0f2fe;
+    border-color: #bae6fd;
+    color: #0369a1;
+}
+
+.theme-light .btn {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.theme-light .btn:hover {
+    background: #e2e8f0;
+    border-color: #94a3b8;
+}
+
+.theme-light .btn-primary {
+    background: #0284c7;
+    border-color: #0284c7;
+    color: #ffffff;
+}
+
+.theme-light .btn-primary:hover {
+    background: #0369a1;
+}
+
+.theme-light .btn-danger {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+
+.theme-light .btn-danger:hover {
+    background: #fee2e2;
+}
+
+.theme-light .input,
+.theme-light .dark-select-trigger,
+.theme-light .custom-dropdown-trigger {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+.theme-light .dark-select-trigger:hover,
+.theme-light .custom-dropdown-trigger:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+}
+
+.theme-light .exalt-popover,
+.theme-light .attributes-popover,
+.theme-light .custom-dropdown-menu,
+.theme-light .autocomplete-menu,
+.theme-light .modal-card,
+.theme-light .rotmg-tooltip,
+.theme-light .collection-rich-tooltip {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    color: #0f172a;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+
+.theme-light .modal-backdrop {
+    background: rgba(15, 23, 42, 0.42);
+}
+
+.theme-light .stat-pill,
+.theme-light .status-pill,
+.theme-light .badge-nossnl,
+.theme-light .filter-check-pill,
+.theme-light .tiered-split-group,
+.theme-light .exalt-cell,
+.theme-light .attr-kv,
+.theme-light .profile-kpi-card,
+.theme-light .profile-equip-slot.is-empty {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+}
+
+.theme-light .trophy-tile,
+.theme-light .item-slot,
+.theme-light .profile-hero-avatar,
+.theme-light .grave-avatar {
+    background: #e2e8f0;
+    border-color: #cbd5e1;
+}
+
+.theme-light .trophy-tile.is-missing {
+    background: #f1f5f9;
+}
+
+.theme-light .tiered-tier-line,
+.theme-light .trophy-boss-badge,
+.theme-light .dream-item-card,
+.theme-light .top-drop-row,
+.theme-light .best-bag-card,
+.theme-light .bag-drop-row,
+.theme-light .daily-quest {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+}
+
+.theme-light .trophy-table-header,
+.theme-light .collection-summary-bar,
+.theme-light .quest-add-bar {
+    background: #ffffff;
+    border-color: #e2e8f0;
+}
+
+.theme-light .trophy-row,
+.theme-light .tiered-hall-card,
+.theme-light .settings-card,
+.theme-light .safety-card,
+.theme-light .grave-card,
+.theme-light .char-bar-v2,
+.theme-light .status-bar,
+.theme-light .daily-quests {
+    background: #ffffff;
+    border-color: #e2e8f0;
+}
+
+.theme-light .dream-slot-btn.active {
+    color: #ffffff;
+}
+
+.theme-light .dream-slot-btn.active .dream-pill-cnt {
+    background: rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+}
+
+.theme-light .crt-rarity-chip {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+}
+
+.theme-light .rotmg-ench-name {
+    color: #7c3aed;
+}
+
+.theme-light .fame-bd-collections {
+    color: #15803d;
+}
+
+.theme-light .stat-maxed {
+    color: #b45309;
+}
+
+.theme-light .rarity-text-common { color: #334155; }
+.theme-light .rarity-text-uncommon { color: #15803d; }
+.theme-light .rarity-text-rare { color: #0369a1; }
+.theme-light .rarity-text-legendary { color: #7c3aed; }
+.theme-light .rarity-text-divine { color: #b45309; }

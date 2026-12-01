@@ -73,6 +73,9 @@ public sealed class AppStartup
             // Napraw historyczne dropy z Gold Baga (XmlBag == 7: Schematic x1, skiny, engravingi) zapisane dawniej jako Other
             _state.RepairGoldBagDrops(_gameData);
 
+            // Napraw stare cele Dream Set z rozdzielonych dungeonów Oryxa (np. Mercy's Bane: Oryx's Castle -> Wine Cellar)
+            _state.RepairWishlistDungeonSources(_itemSources);
+
             // Prewarm default Item Collection Trophy Hall while still on splash screen so tab switch is instant
             _itemSources.PrewarmDefaultTrophyHall(_gameData, _state);
 

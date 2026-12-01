@@ -553,7 +553,13 @@ public class RotmgStreamProcessor
 
             // Ukończenie dungeonu decyduje GŁÓWNY boss klastra (największe HP). Encje pomocnicze
             // (BOSS_SPAWNED) lub mini boss obok nie mogą go wywołać (Spec Pen: Gretch/Oculon).
-            if (main.Category == "DungeonBoss")
+            // Wyjątek: w Oryx's Castle obaj bossowie (Stone Guardians i Janus) mają w XML etykietę MiniBoss.
+            bool isOryxCastleBoss =
+                string.Equals(_state.CurrentDungeonName, "Oryx's Castle", StringComparison.OrdinalIgnoreCase) &&
+                (main.DisplayName.Contains("Stone Guardian", StringComparison.OrdinalIgnoreCase) ||
+                 main.DisplayName.Contains("Janus", StringComparison.OrdinalIgnoreCase));
+
+            if (main.Category == "DungeonBoss" || isOryxCastleBoss)
             {
                 _instanceKillConfirmed = true;
                 _completionDungeon = _state.CurrentDungeonName;

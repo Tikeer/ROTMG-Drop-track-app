@@ -128,8 +128,6 @@ EXCLUDED_PORTAL_SUBSTRINGS = (
 # Normalize RealmEye portal names to match GameDataService PortalMetadata.DungeonName
 PORTAL_ALIASES: dict[str, str] = {
     "Ice Cave": "Ice Citadel",
-    "Oryx's Chamber": "Oryx's Castle",
-    "Wine Cellar": "Oryx's Castle",
 }
 
 # Normalize RealmEye enemy display names to exact GameDataService.ResolveEnemyByName names for sprites
@@ -221,7 +219,9 @@ DEFAULT_DUNGEON_BOSS: dict[str, str] = {
     "Moonlight Village": "Dancer Miko",
     "Mountain Temple": "Daichi the Fallen",
     "Ocean Trench": "Thessal the Mermaid Goddess",
-    "Oryx's Castle": "Oryx the Mad God",
+    "Oryx's Castle": "Stone Guardians",
+    "Oryx's Chamber": "Oryx the Mad God",
+    "Wine Cellar": "Oryx the Mad God 2",
     "Oryx's Sanctuary": "Oryx the Mad God 3",
     "Parasite Chambers": "Nightmare Colony",
     "Pirate Cave": "Dreadstump the Pirate King",
@@ -283,7 +283,9 @@ BOSS_ORDER: dict[str, list[str]] = {
     ],
     "Tomb of the Ancients": ["Bes", "Nut", "Geb"],
     "Mad Lab": ["Dr Terrible", "Horrific Creation"],
-    "Oryx's Castle": ["Stone Guardian", "Janus the Doorwarden", "Oryx the Mad God", "Oryx the Mad God 2"],
+    "Oryx's Castle": ["Stone Guardians", "Janus the Doorwarden"],
+    "Oryx's Chamber": ["Oryx the Mad God"],
+    "Wine Cellar": ["Oryx the Mad God 2"],
     "Deadwater Docks": ["Calamity Crab", "Jon Bilgewater the Pirate King"],
     "The Nest": ["The Beekeeper", "Killer Bee Queen"],
     "Kogbold Steamworks": ["Kogbold Flying Machine", "Factory Control Core", "Dungeon Minions"],

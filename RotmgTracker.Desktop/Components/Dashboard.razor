@@ -13,14 +13,14 @@
 
 @if (Startup.Error != null)
 {
-    <div class="startup-screen">
+    <div class="startup-screen theme-@UiSettings.Theme">
         <div class="startup-title">RotMG Tracker could not start</div>
         <div class="startup-sub">@Startup.Error</div>
     </div>
 }
 else if (!Startup.IsReady)
 {
-    <div class="startup-screen">
+    <div class="startup-screen theme-@UiSettings.Theme">
         <div class="startup-spinner"></div>
         <div class="startup-title">RotMG Tracker</div>
         <div class="startup-sub">Loading game data and database...</div>
@@ -28,7 +28,7 @@ else if (!Startup.IsReady)
 }
 else
 {
-<div class="app-shell">
+<div class="app-shell theme-@UiSettings.Theme">
     <!-- LEFT NAVIGATION SIDEBAR -->
     <aside class="sidebar @(SidebarCollapsed ? "collapsed" : "")">
         <div class="sidebar-top">
@@ -107,6 +107,12 @@ else
                     <span class="status-bar-muted">No account linked</span>
                 }
 
+                <button type="button"
+                        class="btn btn-sm"
+                        title="Switch color theme (Midnight Dark / Daylight Light / Obsidian Gold / Forest Slate)"
+                        @onclick="UiSettings.CycleTheme">
+                    @FormatThemeLabel(UiSettings.Theme)
+                </button>
                 <button class="btn btn-sm" @onclick='() => SetTab("settings")'>Settings</button>
             </div>
         </div>
@@ -200,6 +206,14 @@ else
     };
 
     private void ToggleSidebar() => SidebarCollapsed = !SidebarCollapsed;
+
+    private static string FormatThemeLabel(string theme) => theme switch
+    {
+        "light" => "Light",
+        "obsidian" => "Obsidian",
+        "emerald" => "Forest",
+        _ => "Dark"
+    };
 
     protected override async Task OnInitializedAsync()
     {

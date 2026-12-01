@@ -19,4 +19,7 @@ public class WishlistTarget
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime? CompletedAt { get; set; }
     public bool IsCompleted { get; set; } = false;
+
+    // Folder / zestaw w Dream Set (np. "Default", "Knight", "Archer") — przechowywany w Settings["DreamSetMeta"] bez migracji bazy
+    public string FolderName { get; set; } = "Default";
 }

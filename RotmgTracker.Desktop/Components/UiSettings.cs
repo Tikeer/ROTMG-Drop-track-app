@@ -8,6 +8,7 @@ public class UiSettings
 {
     private const string FileName = "ui_settings.json";
     public static readonly string[] DefaultCharacterBarOrder = ["fame", "exalt", "stars", "gold"];
+    public static readonly string[] ValidThemes = ["dark", "light", "obsidian", "emerald"];
     public static readonly BagType[] ConfigurableBagTypes =
     [
         BagType.WhiteBag,
@@ -24,6 +25,7 @@ public class UiSettings
     private readonly string _path;
     private bool _showLegacyOpenings;
     private bool _debugMode;
+    private string _theme = "dark";
     private List<string> _characterBarOrder = new(DefaultCharacterBarOrder);
     private HashSet<BagType> _trackedBags = new(ConfigurableBagTypes);
 
@@ -75,6 +77,35 @@ public class UiSettings
             }
             if (changed) Changed?.Invoke();
         }
+    }
+
+    public string Theme
+    {
+        get { lock (_sync) return _theme; }
+        set
+        {
+            string normalized = ValidThemes.Contains(value, StringComparer.OrdinalIgnoreCase)
+                ? value.ToLowerInvariant()
+                : "dark";
+            bool changed = false;
+            lock (_sync)
+            {
+                if (!string.Equals(_theme, normalized, StringComparison.Ordinal))
+                {
+                    _theme = normalized;
+                    Save();
+                    changed = true;
+                }
+            }
+            if (changed) Changed?.Invoke();
+        }
+    }
+
+    public void CycleTheme()
+    {
+        string cur = Theme;
+        int idx = Array.IndexOf(ValidThemes, cur);
+        Theme = ValidThemes[(idx + 1) % ValidThemes.Length];
     }
 
     public IReadOnlyList<string> CharacterBarOrder
@@ -165,6 +196,13 @@ public class UiSettings
                 (d.ValueKind == JsonValueKind.True || d.ValueKind == JsonValueKind.False))
                 _debugMode = d.GetBoolean();
 
+            if (root.TryGetProperty("Theme", out var th) && th.ValueKind == JsonValueKind.String)
+            {
+                string t = (th.GetString() ?? "dark").ToLowerInvariant();
+                if (ValidThemes.Contains(t))
+                    _theme = t;
+            }
+
             if (root.TryGetProperty("CharacterBarOrder", out var ord) && ord.ValueKind == JsonValueKind.Array)
             {
                 var list = ord.EnumerateArray()
@@ -201,6 +239,7 @@ public class UiSettings
                 {
                     ShowLegacyOpenings = _showLegacyOpenings,
                     DebugMode = _debugMode,
+                    Theme = _theme,
                     CharacterBarOrder = _characterBarOrder,
                     TrackedBags = ConfigurableBagTypes.Where(b => _trackedBags.Contains(b)).Select(b => b.ToString()).ToList()
                 },

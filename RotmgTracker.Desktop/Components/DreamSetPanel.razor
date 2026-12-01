@@ -5,29 +5,162 @@
 @{
     var scopedLoot = State.GetLootSnapshot(Scope);
     var scopedRuns = State.GetDungeonRunsSnapshot(Scope);
-    var itemsByName = GameData.GetAllKnownItems()
+    var allKnown = GameData.GetAllKnownItems();
+    var itemsByName = allKnown
         .GroupBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
         .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+    string activeFolder = State.ActiveDreamSetFolder;
+    var folders = State.DreamSetFolders;
+
+    // Items in the currently selected folder (or all folders)
+    var folderItems = activeFolder == "__ALL__"
+        ? State.Data.Wishlist.ToList()
+        : State.Data.Wishlist
+            .Where(w => string.Equals(w.FolderName, activeFolder, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+    // Slot counts inside the active folder
+    int cntWeapons = 0, cntAbilities = 0, cntArmors = 0, cntRings = 0;
+    foreach (var w in folderItems)
+    {
+        var meta = ResolveItemMeta(w, itemsByName);
+        if (meta == null) continue;
+        if (meta.IsWeapon) cntWeapons++;
+        else if (meta.IsAbility) cntAbilities++;
+        else if (meta.IsArmor) cntArmors++;
+        else if (meta.IsRing) cntRings++;
+    }
+
+    // Apply slot filter first
+    var slotFiltered = _slotFilter == "ALL"
+        ? folderItems
+        : folderItems.Where(w => MatchesSlotFilter(ResolveItemMeta(w, itemsByName), _slotFilter)).ToList();
+
+    // Dungeon breakdown pills (based on active folder + slot filter)
+    var dungeonCounts = slotFiltered
+        .Where(w => !string.IsNullOrWhiteSpace(w.TargetDungeonName) &&
+                    !w.TargetDungeonName.Equals("Any Dungeon", StringComparison.OrdinalIgnoreCase))
+        .GroupBy(w => w.TargetDungeonName, StringComparer.OrdinalIgnoreCase)
+        .Select(g => (Dungeon: g.First().TargetDungeonName, Count: g.Count()))
+        .OrderByDescending(x => x.Count)
+        .ThenBy(x => x.Dungeon, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    // Reset dungeon filter if that dungeon no longer exists in the filtered folder
+    if (!string.IsNullOrEmpty(_dungeonFilter) &&
+        !dungeonCounts.Any(d => string.Equals(d.Dungeon, _dungeonFilter, StringComparison.OrdinalIgnoreCase)))
+    {
+        _dungeonFilter = "";
+    }
+
+    var visibleItems = string.IsNullOrEmpty(_dungeonFilter)
+        ? slotFiltered
+        : slotFiltered.Where(w => string.Equals(w.TargetDungeonName, _dungeonFilter, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    int achievedInFolder = folderItems.Count(w => w.IsCompleted || CountMatchingDrops(w, scopedLoot) > 0);
 }
 
 <div class="profile-col-header">
     <div>
         <h3 class="profile-col-title">Dream Set</h3>
-        <span class="profile-col-sub">@State.Data.Wishlist.Count(w => w.IsCompleted)/@State.Data.Wishlist.Count achieved</span>
+        <span class="profile-col-sub">@achievedInFolder / @folderItems.Count achieved</span>
     </div>
-    <button type="button" class="btn btn-primary btn-sm" @onclick="OpenModal">+ Add Item</button>
+    <div style="display: flex; gap: 6px; align-items: center;">
+        <button type="button" class="btn btn-sm" @onclick="OpenNewFolderModal" title="Create a new Dream Set folder (persists after death)">+ Set</button>
+        <button type="button" class="btn btn-primary btn-sm" @onclick="OpenModal">+ Add Item</button>
+    </div>
 </div>
 
-@if (State.Data.Wishlist.Count == 0)
+<!-- DREAM SET FOLDERS BAR (persists independently of character death) -->
+<div class="dream-folders-bar">
+    <button type="button"
+            class="dream-folder-tab @(activeFolder == "__ALL__" ? "active" : "")"
+            @onclick='() => SelectFolder("__ALL__")'>
+        <span>All</span>
+        <span class="dream-pill-cnt">@State.Data.Wishlist.Count</span>
+    </button>
+
+    @foreach (var folder in folders)
+    {
+        bool isActive = string.Equals(activeFolder, folder, StringComparison.OrdinalIgnoreCase);
+        int fCount = State.Data.Wishlist.Count(w => string.Equals(w.FolderName, folder, StringComparison.OrdinalIgnoreCase));
+        bool canDelete = !string.Equals(folder, TrackerStateService.DefaultDreamSetFolder, StringComparison.OrdinalIgnoreCase);
+
+        <div class="dream-folder-tab @(isActive ? "active" : "")" @onclick="() => SelectFolder(folder)">
+            <span>@folder</span>
+            <span class="dream-pill-cnt">@fCount</span>
+            @if (isActive && canDelete)
+            {
+                <button type="button"
+                        class="dream-folder-del"
+                        title="Delete set folder (items move to Default)"
+                        @onclick:stopPropagation="true"
+                        @onclick="() => State.DeleteDreamSetFolder(folder)">×</button>
+            }
+        </div>
+    }
+</div>
+
+@if (folderItems.Count > 0)
+{
+    <!-- EQUIPMENT SLOT FILTER PILLS -->
+    <div class="dream-slot-bar">
+        <button type="button" class="dream-slot-btn @(_slotFilter == "ALL" ? "active" : "")" @onclick='() => SetSlotFilter("ALL")'>
+            All <span class="dream-pill-cnt">@folderItems.Count</span>
+        </button>
+        <button type="button" class="dream-slot-btn @(_slotFilter == "WEAPON" ? "active" : "")" @onclick='() => SetSlotFilter("WEAPON")'>
+            Weapons <span class="dream-pill-cnt">@cntWeapons</span>
+        </button>
+        <button type="button" class="dream-slot-btn @(_slotFilter == "ABILITY" ? "active" : "")" @onclick='() => SetSlotFilter("ABILITY")'>
+            Abilities <span class="dream-pill-cnt">@cntAbilities</span>
+        </button>
+        <button type="button" class="dream-slot-btn @(_slotFilter == "ARMOR" ? "active" : "")" @onclick='() => SetSlotFilter("ARMOR")'>
+            Armors <span class="dream-pill-cnt">@cntArmors</span>
+        </button>
+        <button type="button" class="dream-slot-btn @(_slotFilter == "RING" ? "active" : "")" @onclick='() => SetSlotFilter("RING")'>
+            Rings <span class="dream-pill-cnt">@cntRings</span>
+        </button>
+    </div>
+
+    <!-- CLICKABLE DUNGEON COUNTER PILLS -->
+    @if (dungeonCounts.Count > 0)
+    {
+        <div class="dream-dungeon-bar" title="Click a dungeon to filter Dream Set targets from that dungeon">
+            @foreach (var dc in dungeonCounts)
+            {
+                bool activeD = string.Equals(_dungeonFilter, dc.Dungeon, StringComparison.OrdinalIgnoreCase);
+                <button type="button"
+                        class="dream-dungeon-pill @(activeD ? "active" : "")"
+                        @onclick="() => ToggleDungeonFilter(dc.Dungeon)"
+                        title="@dc.Count Dream Set item(s) drop from @dc.Dungeon">
+                    <GameSprite DungeonName="@dc.Dungeon" Size="14" />
+                    <span class="dream-dungeon-pill-name">@dc.Dungeon</span>
+                    <span class="dream-pill-cnt">@dc.Count</span>
+                </button>
+            }
+        </div>
+    }
+}
+
+@if (folderItems.Count == 0)
 {
     <div class="empty-state" style="padding: 20px 14px; font-size: 0.84rem;">
-        Your dream set is empty. Click <strong>+ Add Item</strong> to track empirical runs and drops.
+        @(activeFolder == "__ALL__"
+            ? "Your dream set is empty. Click + Add Item to track empirical runs and drops."
+            : $"The \"{activeFolder}\" set has no items yet. Click + Add Item to add targets.")
+    </div>
+}
+else if (visibleItems.Count == 0)
+{
+    <div class="empty-state" style="padding: 18px 14px; font-size: 0.82rem;">
+        No Dream Set items match the selected slot / dungeon filter.
     </div>
 }
 else
 {
     <div class="profile-col-list">
-        @foreach (var wish in State.Data.Wishlist)
+        @foreach (var wish in visibleItems)
         {
             int runsDone = CountRunsSinceAdded(wish, scopedRuns);
             int matchedDrops = CountMatchingDrops(wish, scopedLoot);
@@ -54,6 +187,10 @@ else
                             {
                                 <span class="shiny-pill">SHINY</span>
                             }
+                            @if (activeFolder == "__ALL__" && folders.Count > 1)
+                            {
+                                <span class="dream-folder-tag">@wish.FolderName</span>
+                            }
                         </div>
                         <div class="dream-item-meta">
                             <GameSprite DungeonName="@wish.TargetDungeonName" Size="15" Title="@wish.TargetDungeonName" />
@@ -63,7 +200,7 @@ else
                         </div>
                     </div>
 
-                    <button type="button" class="dream-remove-btn" title="Remove from Dream Set" @onclick="() => RemoveWishlistItem(wish.Id)">✕</button>
+                    <button type="button" class="dream-remove-btn" title="Remove from Dream Set" @onclick="() => State.RemoveWishlistTarget(wish.Id)">✕</button>
                 </div>
 
                 <div class="dream-item-footer">
@@ -86,11 +223,42 @@ else
     </div>
 }
 
+<!-- MODAL: NEW DREAM SET FOLDER -->
+@if (_showFolderModal)
+{
+    <div class="modal-backdrop" @onclick="CloseFolderModal">
+        <div class="modal-card" @onclick:stopPropagation="true">
+            <div class="modal-title">New Dream Set Folder</div>
+            <p class="modal-body" style="font-size: 0.82rem;">
+                Group dream items by class or build (e.g. <strong>@State.ActiveCharacter.Class</strong>, <strong>Archer</strong>, <strong>O3 Hunt</strong>). Sets stay saved even if a character dies.
+            </p>
+            <div class="modal-field">
+                <label class="modal-label">Folder Name</label>
+                <input class="input"
+                       style="width: 100%;"
+                       placeholder="e.g. @State.ActiveCharacter.Class"
+                       @bind="_newFolderName" />
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-sm" @onclick="CloseFolderModal">Cancel</button>
+                <button type="button"
+                        class="btn btn-primary btn-sm"
+                        disabled="@string.IsNullOrWhiteSpace(_newFolderName)"
+                        @onclick="ConfirmCreateFolder">
+                    Create Set
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- MODAL: ADD ITEM TO DREAM SET -->
 @if (_showModal)
 {
     var itemSuggestions = GetItemSuggestions();
     var dungeonSuggestions = GetDungeonSuggestions();
     int previewItemId = ResolvePreviewItemId(out bool hasShinyVariant);
+    var folderOptions = folders.Select(f => new DarkSelectOption(f, f)).ToList();
 
     <div class="modal-backdrop" @onclick="CloseModal">
         <div class="modal-card dream-modal-card" @onclick:stopPropagation="true">
@@ -120,12 +288,24 @@ else
                 </div>
             </div>
 
+            @if (folders.Count > 1)
+            {
+                <div class="modal-field">
+                    <label class="modal-label">Dream Set Folder</label>
+                    <DarkSelect Value="@WishFolderName"
+                                ValueChanged="v => WishFolderName = v"
+                                Options="@folderOptions"
+                                MinWidth="100%"
+                                Title="Target Dream Set folder" />
+                </div>
+            }
+
             <div class="modal-field">
                 <label class="modal-label">Target Item</label>
                 <div class="autocomplete-host">
                     <input class="input"
                            style="width: 100%;"
-                           placeholder="Search item (e.g. Makakoyumi, Divinity)..."
+                           placeholder="Search item (e.g. Makakoyumi, Divinity, Mercy's Bane)..."
                            value="@WishItemName"
                            @oninput="OnWishItemInput"
                            @onfocus="() => ShowItemMenu = true" />
@@ -213,21 +393,61 @@ else
 @code {
     [Parameter] public DataScope Scope { get; set; } = DataScope.ActiveCharacter;
 
+    private string _slotFilter = "ALL";
+    private string _dungeonFilter = "";
+
+    private bool _showFolderModal;
+    private string _newFolderName = "";
+
     private bool _showModal;
     private string WishItemName { get; set; } = "";
     private int WishItemId { get; set; }
     private string WishDungeonName { get; set; } = "";
+    private string WishFolderName { get; set; } = TrackerStateService.DefaultDreamSetFolder;
     private ItemRarity WishMinRarity { get; set; } = ItemRarity.Common;
     private bool WishRequireShiny { get; set; }
 
     private bool ShowItemMenu { get; set; }
     private bool ShowDungeonMenu { get; set; }
 
+    private void SelectFolder(string folder)
+    {
+        _dungeonFilter = "";
+        State.SetActiveDreamSetFolder(folder);
+    }
+
+    private void SetSlotFilter(string slot) => _slotFilter = slot;
+
+    private void ToggleDungeonFilter(string dungeon)
+    {
+        _dungeonFilter = string.Equals(_dungeonFilter, dungeon, StringComparison.OrdinalIgnoreCase)
+            ? ""
+            : dungeon;
+    }
+
+    private void OpenNewFolderModal()
+    {
+        _newFolderName = State.ActiveCharacter.Class.ToString();
+        _showFolderModal = true;
+    }
+
+    private void CloseFolderModal() => _showFolderModal = false;
+
+    private void ConfirmCreateFolder()
+    {
+        if (!string.IsNullOrWhiteSpace(_newFolderName))
+            State.CreateDreamSetFolder(_newFolderName);
+        _showFolderModal = false;
+    }
+
     private void OpenModal()
     {
         WishItemName = "";
         WishItemId = 0;
         WishDungeonName = "";
+        WishFolderName = State.ActiveDreamSetFolder == "__ALL__"
+            ? TrackerStateService.DefaultDreamSetFolder
+            : State.ActiveDreamSetFolder;
         WishMinRarity = ItemRarity.Common;
         WishRequireShiny = false;
         ShowItemMenu = false;
@@ -242,10 +462,8 @@ else
         ShowDungeonMenu = false;
     }
 
-    private void OnWishMinRarityChanged(ItemRarity? value)
-    {
+    private void OnWishMinRarityChanged(ItemRarity? value) =>
         WishMinRarity = value ?? ItemRarity.Common;
-    }
 
     private void OnWishItemInput(ChangeEventArgs e)
     {
@@ -280,7 +498,6 @@ else
             WishItemId = item.ItemId;
         }
 
-        // Auto-fill official source dungeon if known
         string? primaryDungeon = ItemSources.GetPrimaryDungeonForItem(WishItemName);
         if (!string.IsNullOrWhiteSpace(primaryDungeon))
             WishDungeonName = primaryDungeon;
@@ -331,6 +548,29 @@ else
     private ItemMetadata? FindItemByName(string name) =>
         GameData.GetAllKnownItems()
             .FirstOrDefault(i => string.Equals(i.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private ItemMetadata? ResolveItemMeta(WishlistTarget wish, Dictionary<string, ItemMetadata> itemsByName)
+    {
+        if (wish.ItemId > 0 && GameData.TryGetItem(wish.ItemId, out var byId))
+            return byId;
+        if (itemsByName.TryGetValue(wish.ItemName, out var exact))
+            return exact;
+        string baseName = ItemSourceService.StripShinyPrefix(wish.ItemName);
+        return itemsByName.GetValueOrDefault(baseName);
+    }
+
+    private static bool MatchesSlotFilter(ItemMetadata? meta, string filter)
+    {
+        if (meta == null) return false;
+        return filter switch
+        {
+            "WEAPON" => meta.IsWeapon,
+            "ABILITY" => meta.IsAbility,
+            "ARMOR" => meta.IsArmor,
+            "RING" => meta.IsRing,
+            _ => true
+        };
+    }
 
     private int ResolvePreviewItemId(out bool hasShinyVariant)
     {
@@ -453,14 +693,7 @@ else
             if (match != null) resolvedId = match.ItemId;
         }
 
-        // Empirical tracking only (D16) — EstimatedDropRate is unused in UI
-        State.AddWishlistTarget(finalName, WishDungeonName, WishMinRarity, WishRequireShiny, 0.01, resolvedId);
+        State.AddWishlistTarget(finalName, WishDungeonName, WishMinRarity, WishRequireShiny, 0.01, resolvedId, WishFolderName);
         CloseModal();
-    }
-
-    private void RemoveWishlistItem(Guid id)
-    {
-        State.Data.Wishlist.RemoveAll(w => w.Id == id);
-        State.SaveAsync();
     }
 }

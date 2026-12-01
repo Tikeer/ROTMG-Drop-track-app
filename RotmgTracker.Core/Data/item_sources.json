@@ -1335,6 +1335,12 @@
     "Oryx's Castle": {
       "bosses": [
         {
+          "boss": "Stone Guardians",
+          "items": [
+            "Ancient Stone Sword"
+          ]
+        },
+        {
           "boss": "Janus the Doorwarden",
           "items": [
             "An Icicle",
@@ -1352,7 +1358,29 @@
             "Staff of Yuletide Carols",
             "Wand of Ancient Terror"
           ]
+        }
+      ],
+      "st": [
+        {
+          "item": "Anointed Robe",
+          "boss": "Stone Guardians"
         },
+        {
+          "item": "Ceremonial Merlot",
+          "boss": "Janus the Doorwarden"
+        },
+        {
+          "item": "Ring of Pagan Favor",
+          "boss": "Brute of Oryx"
+        },
+        {
+          "item": "Theurgy Wand",
+          "boss": "Janus the Doorwarden"
+        }
+      ]
+    },
+    "Oryx's Chamber": {
+      "bosses": [
         {
           "boss": "Oryx the Mad God",
           "items": [
@@ -1397,15 +1425,8 @@
             "Staff of Horrific Knowledge",
             "Staff of Yuletide Carols",
             "Sunshine Shiv",
-            "Tome of Holy Furor",
             "Vigil Spell",
             "Wand of Ancient Terror"
-          ]
-        },
-        {
-          "boss": "Stone Guardians",
-          "items": [
-            "Ancient Stone Sword"
           ]
         }
       ],
@@ -1419,39 +1440,7 @@
           "boss": "Oryx the Mad God"
         },
         {
-          "item": "Anointed Robe",
-          "boss": "Stone Guardians"
-        },
-        {
-          "item": "Bloodstone Ring",
-          "boss": "Oryx the Mad God"
-        },
-        {
           "item": "Ceremonial Merlot",
-          "boss": "Janus the Doorwarden"
-        },
-        {
-          "item": "Champion's Bastion",
-          "boss": "Oryx the Mad God"
-        },
-        {
-          "item": "Executioner's Garb",
-          "boss": "Oryx the Mad God"
-        },
-        {
-          "item": "Gravekeeper's Scythe",
-          "boss": "Oryx the Mad God"
-        },
-        {
-          "item": "Grim Goblet",
-          "boss": "Oryx the Mad God"
-        },
-        {
-          "item": "Hooded Skull",
-          "boss": "Oryx the Mad God"
-        },
-        {
-          "item": "Mercy's Bane",
           "boss": "Oryx the Mad God"
         },
         {
@@ -1459,20 +1448,12 @@
           "boss": "Oryx the Mad God"
         },
         {
-          "item": "Oryx's Greatsword",
-          "boss": "Oryx the Mad God"
-        },
-        {
-          "item": "Ring of Pagan Favor",
-          "boss": "Brute of Oryx"
-        },
-        {
           "item": "Sword of the Mad God",
           "boss": "Oryx the Mad God"
         },
         {
           "item": "Theurgy Wand",
-          "boss": "Janus the Doorwarden"
+          "boss": "Oryx the Mad God"
         }
       ]
     },
@@ -2793,6 +2774,93 @@
         {
           "item": "Alien Core: Dark Matter",
           "boss": "Untaris"
+        }
+      ]
+    },
+    "Wine Cellar": {
+      "bosses": [
+        {
+          "boss": "Oryx the Mad God",
+          "items": [
+            "Advent Seal",
+            "An Icicle",
+            "Arbiter's Wrath",
+            "Bow of Eternal Frost",
+            "Bow of Nightmares",
+            "Cloak of Winter",
+            "Coalbearing Quiver",
+            "Corrupted Cleaver",
+            "Dagger of the Terrible Talon",
+            "Doctor Swordsworth",
+            "Frostbite",
+            "Greedsnatcher Trap",
+            "Holly Poison",
+            "Ilex Star",
+            "Kagebooshi",
+            "KoalaPOW",
+            "Longbow of Spirits and Shadows",
+            "Mace of the North Pole",
+            "Nativity Tome",
+            "Ornamental Prism",
+            "Oryxmas Carol",
+            "Pathfinder's Helm",
+            "Peppermint Wakizashi",
+            "Present Dispensing Wand",
+            "Resounding Shield",
+            "Robobow",
+            "Salju",
+            "Scepter of Sainthood",
+            "Shield of Jawgmur",
+            "Skull of Krampus",
+            "Skull-splitter Sword",
+            "Snowbound Orb",
+            "Spicy Wand of Spice",
+            "Spooky Smasher",
+            "Staff of Horrific Knowledge",
+            "Staff of Yuletide Carols",
+            "Sunshine Shiv",
+            "Tome of Holy Furor",
+            "Vigil Spell",
+            "Wand of Ancient Terror"
+          ]
+        }
+      ],
+      "st": [
+        {
+          "item": "Almandine Ring of Wrath",
+          "boss": "Oryx the Mad God"
+        },
+        {
+          "item": "Bloodstone Ring",
+          "boss": "Oryx the Mad God"
+        },
+        {
+          "item": "Champion's Bastion",
+          "boss": "Oryx the Mad God"
+        },
+        {
+          "item": "Executioner's Garb",
+          "boss": "Oryx the Mad God 2"
+        },
+        {
+          "item": "Gravekeeper's Scythe",
+          "boss": "Oryx the Mad God 2"
+        },
+        {
+          "item": "Grim Goblet",
+          "boss": "Oryx the Mad God 2"
+        },
+        {
+          "item": "Hooded Skull",
+          "boss": "Oryx the Mad God 2"
+        },
+        {
+          "item": "Mercy's Bane",
+          "boss": "Oryx the Mad God"
+        },
+        {
+          "item": "Oryx's Greatsword",
+          "boss": "Oryx the Mad God"
         }
       ]
     },
