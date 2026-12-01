@@ -602,7 +602,7 @@ public class RotmgStreamProcessor
                     _localSeasonal = stats[seasonalIdx].IntValue != 0;
 
                 if (!string.IsNullOrWhiteSpace(playerName))
-                    _state.HandleNexusPlayerDetected(playerName, playerClass, _localSeasonal ?? true, _currentCharId);
+                    _state.HandleNexusPlayerDetected(playerName, playerClass, _localSeasonal, _currentCharId);
 
                 _localClass = playerClass;
                 InspectLocalPlayerStats(stats);

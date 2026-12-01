@@ -1,5 +1,6 @@
 @inherits StateAwareComponent
 @inject GameDataService GameData
+@inject ContextMenuService ContextMenu
 
 @{
     var quests = State.Data.ActiveQuests;
@@ -69,7 +70,10 @@
                         : 0;
 
                     <div class="daily-quest @(quest.IsCompleted ? "done" : "")"
-                         title="@quest.QuestTitle — Drops from @quest.BossName in @quest.DungeonName • Reward: @quest.RewardName">
+                         title="@quest.QuestTitle — Drops from @quest.BossName in @quest.DungeonName • Reward: @quest.RewardName"
+                         @oncontextmenu="e => OpenQuestMenu(quest, e)"
+                         @oncontextmenu:preventDefault="true"
+                         @oncontextmenu:stopPropagation="true">
                         <div class="daily-quest-top">
                             <span class="inline-meta-item" style="min-width: 0;">
                                 <GameSprite MarkItemId="quest.MarkItemId" Size="18" Title="@quest.MarkName" />
@@ -245,5 +249,17 @@
         State.AddMarkQuestWithMetadata(_selectedMark, Math.Clamp(_targetMarks, 1, 12), _rewardName, portalId);
         IsCollapsed = false;
         CloseAddModal();
+    }
+
+    private void OpenQuestMenu(DungeonMarkQuest quest, MouseEventArgs e)
+    {
+        string title = string.IsNullOrEmpty(quest.MarkName) ? quest.DungeonName : quest.MarkName;
+        ContextMenu.Show(e.ClientX, e.ClientY,
+        [
+            ContextMenuItem.Header($"{title} ({quest.CurrentMarks}/{quest.TargetMarks})"),
+            ContextMenuItem.ActionItem("Reset Progress", () => State.ResetQuestProgress(quest.Id)),
+            ContextMenuItem.Divider(),
+            ContextMenuItem.ActionItem("Remove Quest", () => State.RemoveQuest(quest.Id), isDanger: true)
+        ]);
     }
 }

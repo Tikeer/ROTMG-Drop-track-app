@@ -67,6 +67,29 @@ else
 
         <div class="settings-row">
             <div class="settings-row-info">
+                <div class="settings-row-label">Season &amp; Battle Pass End Dates</div>
+                <div class="settings-row-desc">Optional countdown dates shown as draggable pills in the top character bar. Leave blank to hide.</div>
+            </div>
+            <div class="season-dates-inputs">
+                <label class="season-date-field">
+                    <span>Season End</span>
+                    <input type="date"
+                           class="input"
+                           value="@UiSettings.SeasonEndDate"
+                           @onchange="e => UiSettings.SeasonEndDate = e.Value?.ToString() ?? string.Empty" />
+                </label>
+                <label class="season-date-field">
+                    <span>Pass End</span>
+                    <input type="date"
+                           class="input"
+                           value="@UiSettings.PassEndDate"
+                           @onchange="e => UiSettings.PassEndDate = e.Value?.ToString() ?? string.Empty" />
+                </label>
+            </div>
+        </div>
+
+        <div class="settings-row">
+            <div class="settings-row-info">
                 <div class="settings-row-label">Linked Account</div>
                 <div class="settings-row-desc">
                     @if (!string.IsNullOrEmpty(State.LinkedAccountName))
@@ -289,9 +312,9 @@ else
 
     private List<DarkSelectOption> SeasonOptions()
     {
-        int cur = int.TryParse(State.CurrentSeasonTag.AsSpan(1), out int n) ? n : 31;
+        int cur = int.TryParse(State.CurrentSeasonTag.AsSpan(1), out int n) ? n : 32;
         int first = Math.Min(cur, 31);
-        int last = Math.Max(cur, 31) + 3;
+        int last = Math.Max(cur, 32) + 3;
 
         var list = new List<DarkSelectOption>();
         for (int i = first; i <= last; i++)

@@ -104,9 +104,7 @@ EXCLUDED_PORTAL_SUBSTRINGS = (
     "infernal ",
     "advanced kogbold",
     "plagued nest",
-    "stromwell's rift",
     "trials of cronus",
-    "white snake invasion",
     "oryxmania",
     "diagram dungeon",
     "tutorial",
@@ -116,18 +114,41 @@ EXCLUDED_PORTAL_SUBSTRINGS = (
     "memory of the infected",
     "time chamber",
     "oryx's kitchen",
-    "santa's workshop",
     "rainbow road",
     "queen bunny chamber",
-    "neo forax",
-    "neo katalund",
-    "neo malogia",
-    "neo untaris",
 )
 
 # Normalize RealmEye portal names to match GameDataService PortalMetadata.DungeonName
 PORTAL_ALIASES: dict[str, str] = {
     "Ice Cave": "Ice Citadel",
+    "Santa's Workshop": "Santa Workshop",
+}
+
+# Explicit item overrides (checked before RealmEye heuristics so sets/event drops never misclassify)
+# item_base_name -> (dungeon, boss, is_st)
+EXPLICIT_ITEM_OVERRIDES: dict[str, tuple[str, str, bool]] = {
+    # Angelic Bard Set drops exclusively from Oryx's Sanctuary minibosses/minions, NOT Realm
+    "Harmonious Harp": ("Oryx's Sanctuary", "Legion Principal", True),
+    "Angel's Fanfare": ("Oryx's Sanctuary", "Legion Colonel", True),
+    "Wings of Sanctity": ("Oryx's Sanctuary", "Legion Missionary", True),
+    "Heavenly Halo": ("Oryx's Sanctuary", "Legion Commissioner", True),
+    # Alien Cores & Neo Alien Cores + craftable Reactors
+    "Alien Core: Corrosion": ("Forax", "Acidus", True),
+    "Alien Core: Warp": ("Katalund", "Golden Sphinx", True),
+    "Alien Core: Power": ("Malogia", "Suesogian", True),
+    "Alien Core: Dark Matter": ("Untaris", "Tarul", True),
+    "Locked Reactor": ("Forax", "Alien Forge", True),
+    "Loaded Core": ("Malogia", "Alien Forge", True),
+    "Entropy Reactor": ("Malogia", "Alien Forge", True),
+    "Neo Alien Core: Corrosion": ("Neo Forax", "Acidus, Natural Disaster", True),
+    "Neo Alien Core: Warp": ("Neo Katalund", "Golden Sphinx Mk II", True),
+    "Neo Alien Core: Power": ("Neo Malogia", "King Suesogian I", True),
+    "Neo Alien Core: Dark Matter": ("Neo Untaris", "Tarul, Eyes of the Cosmos", True),
+    "Neo Loaded Core": ("Neo Malogia", "Neo Alien Forge", True),
+    "Neo Entropy Reactor": ("Neo Malogia", "Neo Alien Forge", True),
+    "Neo Reality Reactor": ("Neo Malogia", "Neo Alien Forge", True),
+    # White Snake Invasion III
+    "Eden's Embrace": ("White Snake Invasion III", "The White Snake", False),
 }
 
 # Normalize RealmEye enemy display names to exact GameDataService.ResolveEnemyByName names for sprites
@@ -218,6 +239,21 @@ DEFAULT_DUNGEON_BOSS: dict[str, str] = {
     "Manor of the Immortals": "Lord Ruthven",
     "Moonlight Village": "Dancer Miko",
     "Mountain Temple": "Daichi the Fallen",
+    "Forax": "Acidus",
+    "Neo Forax": "Acidus, Natural Disaster",
+    "Katalund": "Golden Sphinx",
+    "Neo Katalund": "Golden Sphinx Mk II",
+    "Malogia": "Suesogian",
+    "Neo Malogia": "King Suesogian I",
+    "Untaris": "Tarul",
+    "Neo Untaris": "Tarul, Eyes of the Cosmos",
+    "White Snake Invasion I": "Primal Snake",
+    "White Snake Invasion II": "Primal Snake (Boss)",
+    "White Snake Invasion III": "The White Snake",
+    "Stromwell's Rift I": "Inspector Stromwell (Adept)",
+    "Stromwell's Rift II": "Inspector Stromwell (Veteran)",
+    "Stromwell's Rift III": "Inspector Stromwell (Expert)",
+    "Santa Workshop": "Santa's Workshop",
     "Ocean Trench": "Thessal the Mermaid Goddess",
     "Oryx's Castle": "Stone Guardians",
     "Oryx's Chamber": "Oryx the Mad God",
@@ -540,6 +576,19 @@ def main() -> int:
     unresolved_st_items: list[tuple[str, str]] = []  # (bname, setName)
 
     def resolve_item(low: str, bname: str, is_st: bool, set_name: str) -> bool:
+        if re.search(r"\s-\s*(?:Chaos|Midas|Jade|Overcharged)\b", bname, re.I):
+            return False
+
+        if bname in EXPLICIT_ITEM_OVERRIDES:
+            ov_d, ov_b, ov_st = EXPLICIT_ITEM_OVERRIDES[bname]
+            if ov_st or is_st:
+                st_map[ov_d][bname] = ov_b
+                if set_name and set_name not in resolved_st_set_dungeon:
+                    resolved_st_set_dungeon[set_name] = (ov_d, ov_b)
+            else:
+                ut_map[ov_d][ov_b].add(bname)
+            return True
+
         slug = to_slug(bname)
         enr_recs = enr_items_by_low.get(low, [])
 

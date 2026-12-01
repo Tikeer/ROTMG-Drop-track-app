@@ -1,6 +1,8 @@
 @inherits StateAwareComponent
 @inject GameDataService GameData
 @inject UiSettings UiSettings
+@inject ContextMenuService ContextMenu
+@inject IJSRuntime JS
 
 <div class="section-header">
     <h2 class="inline-meta-item" style="gap: 8px;">
@@ -89,7 +91,11 @@ else
         @foreach (var fight in fights)
         {
             bool isHighlighted = HighlightedSessionId == fight.Id;
-            <div class="opening-card" style="@(isHighlighted ? "border: 2px solid var(--accent-gold);" : "")">
+            <div class="opening-card"
+                 style="@(isHighlighted ? "border: 2px solid var(--accent-gold);" : "")"
+                 @oncontextmenu="e => OpenFightMenu(fight, e)"
+                 @oncontextmenu:preventDefault="true"
+                 @oncontextmenu:stopPropagation="true">
                 <div class="opening-header">
                     <div class="inline-meta-item" style="flex-wrap: wrap; gap: 8px;">
                         <GameSprite BossObjectType="fight.BossObjectType" BossName="@fight.BossName" Size="24" Title="@fight.BossName" />
@@ -156,5 +162,28 @@ else
             firstBoss?.DisplayName ?? "Oryx the Mad God 3",
             firstBoss?.ObjectType ?? 0,
             State.CurrentDungeonGraves > 0 ? State.CurrentDungeonGraves : 9.5);
+    }
+
+    private void OpenFightMenu(CombatSessionRecord fight, MouseEventArgs e)
+    {
+        ContextMenu.Show(e.ClientX, e.ClientY,
+        [
+            ContextMenuItem.Header($"{fight.BossName} ({fight.DungeonName})"),
+            ContextMenuItem.ActionItem("Copy DPS Summary (Top 5)", () =>
+            {
+                var lines = new List<string>
+                {
+                    $"{fight.BossName} — {fight.DungeonName} ({fight.EndedAt:yyyy-MM-dd HH:mm}) | Total: {fight.TotalBossDamage:N0} DMG"
+                };
+                int idx = 1;
+                foreach (var p in fight.Participants.Take(5))
+                {
+                    double pPct = fight.TotalBossDamage > 0 ? (double)p.TotalDamage / fight.TotalBossDamage * 100.0 : 0;
+                    lines.Add($"#{idx} {p.PlayerName} ({p.Class}): {p.TotalDamage:N0} DMG ({pPct:0.0}%)");
+                    idx++;
+                }
+                _ = JS.InvokeVoidAsync("rotmgCopyText", string.Join("\n", lines));
+            })
+        ]);
     }
 }

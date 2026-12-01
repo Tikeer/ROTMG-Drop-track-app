@@ -27,6 +27,7 @@ public class Program
         appBuilder.Services.AddSingleton<SpriteAtlasService>();
         appBuilder.Services.AddSingleton<RotmgSnifferService>();
         appBuilder.Services.AddSingleton<UiSettings>();
+        appBuilder.Services.AddSingleton<ContextMenuService>();
         appBuilder.Services.AddSingleton<AppStartup>();
         appBuilder.RootComponents.Add<Dashboard>("#app");
 

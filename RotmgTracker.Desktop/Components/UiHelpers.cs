@@ -73,6 +73,11 @@ public static class UiHelpers
         if (item.Quality == DropType.BPs) return false;
         if (!includeLegacy && item.IsLegacy) return false;
         if (!includeReskins && item.IsReskin) return false;
+        if (item.Name.Contains(" - Chaos", StringComparison.OrdinalIgnoreCase) ||
+            item.Name.Contains(" - Midas", StringComparison.OrdinalIgnoreCase) ||
+            item.Name.Contains(" - Jade", StringComparison.OrdinalIgnoreCase) ||
+            item.Name.Contains(" - Overcharged", StringComparison.OrdinalIgnoreCase))
+            return false;
 
         // Non-tiered (UT / ST / Shiny): Tier < 0 (T0 starter gear has Tier == 0 and is excluded!)
         if (item.Tier < 0)

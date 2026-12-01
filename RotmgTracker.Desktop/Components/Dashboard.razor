@@ -1,10 +1,12 @@
 ﻿@implements IDisposable
+@using Microsoft.JSInterop
 @inject TrackerStateService State
 @inject RotmgSnifferService Sniffer
 @inject GameDataService GameData
 @inject SpriteAtlasService Sprites
 @inject AppStartup Startup
 @inject UiSettings UiSettings
+@inject IJSRuntime JS
 
 @if (Sprites.IsReady)
 {
@@ -185,6 +187,8 @@ else
             <SettingsPanel OnSetTab="SetTab" />
         }
     </main>
+
+    <AppContextMenu />
 </div>
 
 }
@@ -215,6 +219,8 @@ else
         _ => "Dark"
     };
 
+    private bool _lastSyncedDebugMode;
+
     protected override async Task OnInitializedAsync()
     {
         State.OnStateChanged += HandleExternalStateChanged;
@@ -223,6 +229,16 @@ else
         Sprites.Changed += HandleExternalStateChanged;
 
         await Startup.StartAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        bool dbg = UiSettings.DebugMode;
+        if (firstRender || dbg != _lastSyncedDebugMode)
+        {
+            _lastSyncedDebugMode = dbg;
+            try { await JS.InvokeVoidAsync("rotmgSetDebugMode", dbg); } catch { }
+        }
     }
 
     private void HandleExternalStateChanged()

@@ -1,0 +1,125 @@
+@implements IDisposable
+@inject ContextMenuService Menu
+
+@if (Menu.IsOpen && Menu.Items.Count > 0)
+{
+    <div class="ctx-backdrop"
+         @onclick="Close"
+         @oncontextmenu="Close"
+         @oncontextmenu:preventDefault="true"></div>
+
+    <div class="ctx-menu"
+         style="left: @(Menu.X.ToString("0", System.Globalization.CultureInfo.InvariantCulture))px; top: @(Menu.Y.ToString("0", System.Globalization.CultureInfo.InvariantCulture))px;"
+         @onclick:stopPropagation="true"
+         @oncontextmenu:preventDefault="true"
+         @oncontextmenu:stopPropagation="true">
+        @for (int idx = 0; idx < Menu.Items.Count; idx++)
+        {
+            int i = idx;
+            var item = Menu.Items[i];
+
+            if (item.IsDivider)
+            {
+                <div class="ctx-divider"></div>
+            }
+            else if (item.IsHeader)
+            {
+                <div class="ctx-header">@item.Label</div>
+            }
+            else if (item.Children is { Count: > 0 })
+            {
+                bool subOpen = _openSubIndex == i;
+                <div class="ctx-item ctx-sub-host @(subOpen ? "is-open" : "")"
+                     @onmouseenter="() => _openSubIndex = i"
+                     @onclick="() => _openSubIndex = subOpen ? -1 : i">
+                    <span class="ctx-item-label">@item.Label</span>
+                    <span class="ctx-item-right">
+                        @if (!string.IsNullOrEmpty(item.Badge))
+                        {
+                            <span class="ctx-badge">@item.Badge</span>
+                        }
+                        <span class="ctx-arrow">▸</span>
+                    </span>
+
+                    @if (subOpen)
+                    {
+                        <div class="ctx-submenu @(Menu.X > 760 ? "open-left" : "")"
+                             @onclick:stopPropagation="true">
+                            @foreach (var sub in item.Children)
+                            {
+                                if (sub.IsDivider)
+                                {
+                                    <div class="ctx-divider"></div>
+                                }
+                                else if (sub.IsHeader)
+                                {
+                                    <div class="ctx-header">@sub.Label</div>
+                                }
+                                else
+                                {
+                                    <button type="button"
+                                            class="ctx-item @(sub.IsDanger ? "is-danger" : "")"
+                                            style="@(!string.IsNullOrEmpty(sub.Color) ? $"color: {sub.Color};" : null)"
+                                            @onclick="() => Execute(sub)">
+                                        <span class="ctx-item-label">@sub.Label</span>
+                                        @if (!string.IsNullOrEmpty(sub.Badge))
+                                        {
+                                            <span class="ctx-badge">@sub.Badge</span>
+                                        }
+                                    </button>
+                                }
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <button type="button"
+                        class="ctx-item @(item.IsDanger ? "is-danger" : "")"
+                        style="@(!string.IsNullOrEmpty(item.Color) ? $"color: {item.Color};" : null)"
+                        @onmouseenter="() => _openSubIndex = -1"
+                        @onclick="() => Execute(item)">
+                    <span class="ctx-item-label">@item.Label</span>
+                    @if (!string.IsNullOrEmpty(item.Badge))
+                    {
+                        <span class="ctx-badge">@item.Badge</span>
+                    }
+                </button>
+            }
+        }
+    </div>
+}
+
+@code {
+    private int _openSubIndex = -1;
+
+    protected override void OnInitialized()
+    {
+        Menu.Changed += OnMenuChanged;
+    }
+
+    private void OnMenuChanged()
+    {
+        _openSubIndex = -1;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void Close()
+    {
+        _openSubIndex = -1;
+        Menu.Hide();
+    }
+
+    private void Execute(ContextMenuItem item)
+    {
+        var act = item.OnClick;
+        Close();
+        act?.Invoke();
+    }
+
+    public void Dispose()
+    {
+        Menu.Changed -= OnMenuChanged;
+    }
+}

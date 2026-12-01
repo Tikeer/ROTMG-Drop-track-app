@@ -1,7 +1,10 @@
 @using Microsoft.AspNetCore.Components.Web.Virtualization
+@using Microsoft.JSInterop
 @inherits StateAwareComponent
 @inject GameDataService GameData
 @inject ItemSourceService ItemSources
+@inject ContextMenuService ContextMenu
+@inject IJSRuntime JS
 
 <div class="section-header">
     <h2>Item Collection — Trophy Hall</h2>
@@ -166,7 +169,10 @@
                                             {
                                                 <div class="@tile.CssClass"
                                                      @onmouseenter="e => ShowRichTooltip(tile, e)"
-                                                     @onmouseleave="HideRichTooltip">
+                                                     @onmouseleave="HideRichTooltip"
+                                                     @oncontextmenu="e => OpenTileContextMenu(tile, e)"
+                                                     @oncontextmenu:preventDefault="true"
+                                                     @oncontextmenu:stopPropagation="true">
                                                     @if (!string.IsNullOrEmpty(tile.SpriteStyle))
                                                     {
                                                         <span class="game-sprite" style="@tile.SpriteStyle"></span>
@@ -202,7 +208,10 @@
         <div class="trophy-list" @onmouseleave="HideRichTooltip">
             @foreach (var row in _renderedRows)
             {
-                <div class="trophy-row @(row.IsComplete ? "trophy-row-complete" : "")">
+                <div class="trophy-row @(row.IsComplete ? "trophy-row-complete" : "")"
+                     @oncontextmenu="e => OpenDungeonContextMenu(row.DungeonName, e)"
+                     @oncontextmenu:preventDefault="true"
+                     @oncontextmenu:stopPropagation="true">
                     <div class="th-col-dungeon inline-meta-item" style="gap: 10px;">
                         @if (!string.IsNullOrEmpty(row.PortalStyle))
                         {
@@ -260,7 +269,10 @@
                                     {
                                         <div class="@tile.CssClass"
                                              @onmouseenter="e => ShowRichTooltip(tile, e)"
-                                             @onmouseleave="HideRichTooltip">
+                                             @onmouseleave="HideRichTooltip"
+                                             @oncontextmenu="e => OpenTileContextMenu(tile, e)"
+                                             @oncontextmenu:preventDefault="true"
+                                             @oncontextmenu:stopPropagation="true">
                                             @if (!string.IsNullOrEmpty(tile.SpriteStyle))
                                             {
                                                 <span class="game-sprite" style="@tile.SpriteStyle"></span>
@@ -301,7 +313,10 @@
                                     {
                                         <div class="@tile.CssClass"
                                              @onmouseenter="e => ShowRichTooltip(tile, e)"
-                                             @onmouseleave="HideRichTooltip">
+                                             @onmouseleave="HideRichTooltip"
+                                             @oncontextmenu="e => OpenTileContextMenu(tile, e)"
+                                             @oncontextmenu:preventDefault="true"
+                                             @oncontextmenu:stopPropagation="true">
                                             @if (!string.IsNullOrEmpty(tile.SpriteStyle))
                                             {
                                                 <span class="game-sprite" style="@tile.SpriteStyle"></span>
@@ -348,7 +363,10 @@
                                 {
                                     <div class="@tile.CssClass"
                                          @onmouseenter="e => ShowRichTooltip(tile, e)"
-                                         @onmouseleave="HideRichTooltip">
+                                         @onmouseleave="HideRichTooltip"
+                                         @oncontextmenu="e => OpenTileContextMenu(tile, e)"
+                                         @oncontextmenu:preventDefault="true"
+                                         @oncontextmenu:stopPropagation="true">
                                         @if (!string.IsNullOrEmpty(tile.SpriteStyle))
                                         {
                                             <span class="game-sprite" style="@tile.SpriteStyle"></span>
@@ -390,7 +408,10 @@ else
                     {
                         <div class="@tile.CssClass trophy-tile-lg"
                              @onmouseenter="e => ShowRichTooltip(tile, e)"
-                             @onmouseleave="HideRichTooltip">
+                             @onmouseleave="HideRichTooltip"
+                             @oncontextmenu="e => OpenTileContextMenu(tile, e)"
+                             @oncontextmenu:preventDefault="true"
+                             @oncontextmenu:stopPropagation="true">
                             @if (!string.IsNullOrEmpty(tile.SpriteStyle))
                             {
                                 <span class="game-sprite" style="@tile.SpriteStyle"></span>
@@ -807,6 +828,9 @@ else
                 _ => mapped.OrderByDescending(r => r.Graves).ThenByDescending(r => r.OwnedCount).ThenBy(r => r.DungeonName).ToList()
             };
 
+            // Keep Alien + Neo Alien dungeons grouped together in one contiguous cluster regardless of active sort
+            sorted = GroupAlienDungeonsTogether(sorted);
+
             _renderedRows = new List<RenderedRow>(sorted.Count);
             var distinctShownIds = new HashSet<int>();
 
@@ -1130,4 +1154,102 @@ else
         >= 5.0 => "graves-mid",
         _ => "graves-low"
     };
+
+    private static readonly string[] AlienOrderedNames =
+    [
+        "Forax", "Neo Forax",
+        "Katalund", "Neo Katalund",
+        "Malogia", "Neo Malogia",
+        "Untaris", "Neo Untaris"
+    ];
+
+    private static List<TrophyHallDungeonRow> GroupAlienDungeonsTogether(List<TrophyHallDungeonRow> sorted)
+    {
+        var alienSet = new HashSet<string>(AlienOrderedNames, StringComparer.OrdinalIgnoreCase);
+        int firstAlienIdx = sorted.FindIndex(r => alienSet.Contains(r.DungeonName));
+        if (firstAlienIdx < 0) return sorted;
+
+        var alienByName = sorted
+            .Where(r => alienSet.Contains(r.DungeonName))
+            .ToDictionary(r => r.DungeonName, r => r, StringComparer.OrdinalIgnoreCase);
+
+        if (alienByName.Count <= 1) return sorted;
+
+        var alienCluster = new List<TrophyHallDungeonRow>(alienByName.Count);
+        foreach (var name in AlienOrderedNames)
+        {
+            if (alienByName.TryGetValue(name, out var row))
+                alienCluster.Add(row);
+        }
+
+        var result = new List<TrophyHallDungeonRow>(sorted.Count);
+        bool inserted = false;
+        for (int i = 0; i < sorted.Count; i++)
+        {
+            if (i == firstAlienIdx && !inserted)
+            {
+                result.AddRange(alienCluster);
+                inserted = true;
+            }
+            if (!alienSet.Contains(sorted[i].DungeonName))
+                result.Add(sorted[i]);
+        }
+
+        if (!inserted)
+            result.AddRange(alienCluster);
+
+        return result;
+    }
+
+    private void OpenDungeonContextMenu(string dungeonName, MouseEventArgs e)
+    {
+        HideRichTooltip();
+        ContextMenu.Show(e.ClientX, e.ClientY,
+        [
+            ContextMenuItem.Header(dungeonName),
+            ContextMenuItem.ActionItem("Copy Dungeon Name", () => _ = JS.InvokeVoidAsync("rotmgCopyText", dungeonName))
+        ]);
+    }
+
+    private void OpenTileContextMenu(RenderedTile tile, MouseEventArgs e)
+    {
+        HideRichTooltip();
+        var meta = tile.Meta;
+        string dungeon = tile.DungeonName is "Other / Uncategorized" or "Tiered Equipment"
+            ? (ItemSources.GetPrimaryDungeonForItem(meta.Name) ?? "Any Dungeon")
+            : tile.DungeonName;
+
+        var addChildren = State.DreamSetFolders.Select(folder =>
+        {
+            string f = folder;
+            return ContextMenuItem.ActionItem(f, () =>
+                State.AddWishlistTarget(meta.Name, dungeon, ItemRarity.Common, meta.IsShiny, 0.01, meta.ItemId, f));
+        }).ToList();
+
+        var items = new List<ContextMenuItem>
+        {
+            ContextMenuItem.Header(meta.Name),
+            ContextMenuItem.Submenu("Add to Dream Set", addChildren)
+        };
+
+        if (!meta.IsShiny)
+        {
+            string baseName = ItemSourceService.StripShinyPrefix(meta.Name);
+            var shinyVariant = GameData.GetAllKnownItems()
+                .FirstOrDefault(i => i.IsShiny && string.Equals(i.Name, "Shiny " + baseName, StringComparison.OrdinalIgnoreCase));
+            if (shinyVariant != null)
+            {
+                var shinyChildren = State.DreamSetFolders.Select(folder =>
+                {
+                    string f = folder;
+                    return ContextMenuItem.ActionItem(f, () =>
+                        State.AddWishlistTarget(shinyVariant.Name, dungeon, ItemRarity.Common, true, 0.01, shinyVariant.ItemId, f));
+                }).ToList();
+                items.Add(ContextMenuItem.Submenu("Add Shiny to Dream Set", shinyChildren));
+            }
+        }
+
+        items.Add(ContextMenuItem.ActionItem("Copy Item Name", () => _ = JS.InvokeVoidAsync("rotmgCopyText", meta.Name)));
+        ContextMenu.Show(e.ClientX, e.ClientY, items);
+    }
 }

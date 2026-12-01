@@ -7,7 +7,7 @@ namespace RotmgTrackerV1.Core.Services;
 public class UiSettings
 {
     private const string FileName = "ui_settings.json";
-    public static readonly string[] DefaultCharacterBarOrder = ["fame", "exalt", "stars", "gold"];
+    public static readonly string[] DefaultCharacterBarOrder = ["fame", "exalt", "stars", "gold", "season", "pass"];
     public static readonly string[] ValidThemes = ["dark", "light", "obsidian", "emerald"];
     public static readonly BagType[] ConfigurableBagTypes =
     [
@@ -26,6 +26,8 @@ public class UiSettings
     private bool _showLegacyOpenings;
     private bool _debugMode;
     private string _theme = "dark";
+    private string _seasonEndDate = string.Empty;
+    private string _passEndDate = string.Empty;
     private List<string> _characterBarOrder = new(DefaultCharacterBarOrder);
     private HashSet<BagType> _trackedBags = new(ConfigurableBagTypes);
 
@@ -107,6 +109,48 @@ public class UiSettings
         int idx = Array.IndexOf(ValidThemes, cur);
         Theme = ValidThemes[(idx + 1) % ValidThemes.Length];
     }
+
+    public string SeasonEndDate
+    {
+        get { lock (_sync) return _seasonEndDate; }
+        set
+        {
+            string clean = (value ?? string.Empty).Trim();
+            bool changed = false;
+            lock (_sync)
+            {
+                if (!string.Equals(_seasonEndDate, clean, StringComparison.Ordinal))
+                {
+                    _seasonEndDate = clean;
+                    Save();
+                    changed = true;
+                }
+            }
+            if (changed) Changed?.Invoke();
+        }
+    }
+
+    public string PassEndDate
+    {
+        get { lock (_sync) return _passEndDate; }
+        set
+        {
+            string clean = (value ?? string.Empty).Trim();
+            bool changed = false;
+            lock (_sync)
+            {
+                if (!string.Equals(_passEndDate, clean, StringComparison.Ordinal))
+                {
+                    _passEndDate = clean;
+                    Save();
+                    changed = true;
+                }
+            }
+            if (changed) Changed?.Invoke();
+        }
+    }
+
+    public void ResetCharacterBarOrder() => SetCharacterBarOrder(DefaultCharacterBarOrder);
 
     public IReadOnlyList<string> CharacterBarOrder
     {
@@ -203,6 +247,12 @@ public class UiSettings
                     _theme = t;
             }
 
+            if (root.TryGetProperty("SeasonEndDate", out var se) && se.ValueKind == JsonValueKind.String)
+                _seasonEndDate = (se.GetString() ?? string.Empty).Trim();
+
+            if (root.TryGetProperty("PassEndDate", out var pe) && pe.ValueKind == JsonValueKind.String)
+                _passEndDate = (pe.GetString() ?? string.Empty).Trim();
+
             if (root.TryGetProperty("CharacterBarOrder", out var ord) && ord.ValueKind == JsonValueKind.Array)
             {
                 var list = ord.EnumerateArray()
@@ -240,6 +290,8 @@ public class UiSettings
                     ShowLegacyOpenings = _showLegacyOpenings,
                     DebugMode = _debugMode,
                     Theme = _theme,
+                    SeasonEndDate = _seasonEndDate,
+                    PassEndDate = _passEndDate,
                     CharacterBarOrder = _characterBarOrder,
                     TrackedBags = ConfigurableBagTypes.Where(b => _trackedBags.Contains(b)).Select(b => b.ToString()).ToList()
                 },

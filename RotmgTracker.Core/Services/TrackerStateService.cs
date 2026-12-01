@@ -37,7 +37,7 @@ public partial class TrackerStateService
     public string LinkedAccountName { get; private set; } = string.Empty;
     public int AccountStars { get; private set; }
     public int AccountGold { get; private set; }
-    public const string DefaultSeasonTag = "S31";
+    public const string DefaultSeasonTag = "S32";
     public const string DefaultDreamSetFolder = "Default";
     public List<string> DreamSetFolders { get; private set; } = [DefaultDreamSetFolder];
     public string ActiveDreamSetFolder { get; private set; } = DefaultDreamSetFolder;
@@ -876,7 +876,63 @@ public partial class TrackerStateService
         }
     }
 
-    public void HandleNexusPlayerDetected(string accountName, RotmgClass charClass, bool isSeasonal, int rotmgCharId = 0)
+    public void MoveWishlistTargetToFolder(Guid id, string folderName)
+    {
+        string folder = string.IsNullOrWhiteSpace(folderName) || folderName == "__ALL__"
+            ? DefaultDreamSetFolder
+            : folderName.Trim();
+
+        using var guard = LockState();
+        var item = Data.Wishlist.FirstOrDefault(w => w.Id == id);
+        if (item == null) return;
+
+        if (!DreamSetFolders.Contains(folder, StringComparer.OrdinalIgnoreCase))
+            DreamSetFolders.Add(folder);
+
+        if (!string.Equals(item.FolderName, folder, StringComparison.Ordinal))
+        {
+            item.FolderName = folder;
+            SaveAsync();
+            NotifyStateChanged();
+        }
+    }
+
+    public void UpdateWishlistTargetOptions(Guid id, ItemRarity? minRarity = null, bool? requireShiny = null)
+    {
+        using var guard = LockState();
+        var item = Data.Wishlist.FirstOrDefault(w => w.Id == id);
+        if (item == null) return;
+
+        bool changed = false;
+        if (minRarity.HasValue && item.MinimumRarity != minRarity.Value)
+        {
+            item.MinimumRarity = minRarity.Value;
+            changed = true;
+        }
+        if (requireShiny.HasValue && item.RequireShiny != requireShiny.Value)
+        {
+            item.RequireShiny = requireShiny.Value;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            SaveAsync();
+            NotifyStateChanged();
+        }
+    }
+
+    public void ResetQuestProgress(Guid questId)
+    {
+        using var guard = LockState();
+        var q = Data.ActiveQuests.FirstOrDefault(x => x.Id == questId);
+        if (q == null || q.CurrentMarks == 0) return;
+        q.CurrentMarks = 0;
+        SaveAsync();
+        NotifyStateChanged();
+    }
+
+    public void HandleNexusPlayerDetected(string accountName, RotmgClass charClass, bool? detectedSeasonal, int rotmgCharId = 0)
     {
         if (string.IsNullOrWhiteSpace(accountName)) return;
 
@@ -884,14 +940,14 @@ public partial class TrackerStateService
 
         if (string.Equals(LinkedAccountName, accountName, StringComparison.OrdinalIgnoreCase))
         {
-            SyncDetectedCharacter(accountName, charClass, isSeasonal, rotmgCharId);
+            SyncDetectedCharacter(accountName, charClass, detectedSeasonal, rotmgCharId);
             NotifyStateChanged();
             return;
         }
 
         PendingAccountName = accountName;
         PendingAccountClass = charClass;
-        PendingAccountSeasonal = isSeasonal;
+        PendingAccountSeasonal = detectedSeasonal ?? true;
         NotifyStateChanged();
     }
 
@@ -925,31 +981,50 @@ public partial class TrackerStateService
         NotifyStateChanged();
     }
 
-    private void SyncDetectedCharacter(string accountName, RotmgClass charClass, bool isSeasonal, int rotmgCharId)
+    private void SyncDetectedCharacter(string accountName, RotmgClass charClass, bool? detectedSeasonal, int rotmgCharId)
     {
         CharacterSession? existing = null;
+        bool isSeasonal = detectedSeasonal ?? true;
 
         if (rotmgCharId > 0)
         {
             // 1. Dokładne dopasowanie po ID postaci z gry
             existing = Data.ActiveCharacters.FirstOrDefault(c => c.RotmgCharId == rotmgCharId);
 
-            // 2. Postać zaimportowana (bez ID) - przypisujemy jej ID z gry
+            // 2. Postać zaimportowana (bez ID) - dopasuj najpierw po klasie i sezonie, potem po samej klasie (np. po zmianie sezonu SSNL -> NOSSNL)
             existing ??= Data.ActiveCharacters.FirstOrDefault(c =>
                 c.RotmgCharId == 0 && c.Class == charClass && c.IsSeasonal == isSeasonal);
+            existing ??= Data.ActiveCharacters.FirstOrDefault(c =>
+                c.RotmgCharId == 0 && c.Class == charClass);
 
             if (existing != null && existing.RotmgCharId == 0)
                 existing.RotmgCharId = rotmgCharId;
         }
         else
         {
-            existing = Data.ActiveCharacters.FirstOrDefault(c => c.Class == charClass && c.IsSeasonal == isSeasonal);
+            existing = Data.ActiveCharacters.FirstOrDefault(c => c.Class == charClass && c.IsSeasonal == isSeasonal)
+                       ?? Data.ActiveCharacters.FirstOrDefault(c => c.Class == charClass);
         }
 
         if (existing != null)
+        {
+            bool changed = Data.ActiveCharacterId != existing.Id;
             Data.ActiveCharacterId = existing.Id;
+
+            // Aktualizacja statusu Seasonal na żywo ze stat 24 (np. po zakończeniu sezonu postać przechodzi z SSNL na NOSSNL)
+            if (detectedSeasonal.HasValue && existing.IsSeasonal != detectedSeasonal.Value)
+            {
+                existing.IsSeasonal = detectedSeasonal.Value;
+                changed = true;
+            }
+
+            if (changed)
+                SaveAsync();
+        }
         else
+        {
             AddNewCharacter($"{charClass}", charClass, isSeasonal, rotmgCharId);
+        }
     }
 
     public void UpdateActiveCharacterStats(

@@ -1,4 +1,7 @@
 @inherits StateAwareComponent
+@inject ItemSourceService ItemSources
+@inject ContextMenuService ContextMenu
+@inject IJSRuntime JS
 
 @{
     var topBags = UiHelpers.GroupByBagInstance(State.GetLootSnapshot(Scope))
@@ -31,7 +34,10 @@ else
             var bag = entry.Group;
             var first = bag[0];
 
-            <div class="best-bag-card @(rank == 1 ? "is-best" : "")">
+            <div class="best-bag-card @(rank == 1 ? "is-best" : "")"
+                 @oncontextmenu="e => OpenBagMenu(bag, entry.TotalScore, null, e)"
+                 @oncontextmenu:preventDefault="true"
+                 @oncontextmenu:stopPropagation="true">
                 <div class="best-bag-head">
                     <div class="inline-meta-item" style="gap: 6px; min-width: 0; flex: 1;">
                         <span class="top-drop-rank">#@rank</span>
@@ -53,14 +59,18 @@ else
                 <div class="best-bag-items">
                     @foreach (var item in bag.Where(i => i.RarityScore > 0).OrderByDescending(i => i.RarityScore))
                     {
-                        <ItemSprite ItemId="item.ItemId"
-                                    ItemName="@item.ItemName"
-                                    Rarity="item.Rarity"
-                                    IsShiny="item.IsShiny"
-                                    DropQuality="item.BagType"
-                                    RarityScore="item.RarityScore"
-                                    Enchantments="@item.Enchantments"
-                                    Size="38" />
+                        <span @oncontextmenu="e => OpenBagMenu(bag, entry.TotalScore, item, e)"
+                              @oncontextmenu:preventDefault="true"
+                              @oncontextmenu:stopPropagation="true">
+                            <ItemSprite ItemId="item.ItemId"
+                                        ItemName="@item.ItemName"
+                                        Rarity="item.Rarity"
+                                        IsShiny="item.IsShiny"
+                                        DropQuality="item.BagType"
+                                        RarityScore="item.RarityScore"
+                                        Enchantments="@item.Enchantments"
+                                        Size="38" />
+                        </span>
                     }
                 </div>
             </div>
@@ -71,4 +81,41 @@ else
 
 @code {
     [Parameter] public DataScope Scope { get; set; } = DataScope.ActiveCharacter;
+
+    private void OpenBagMenu(List<LootDropRecord> bag, double totalScore, LootDropRecord? focusItem, MouseEventArgs e)
+    {
+        var first = bag[0];
+        var items = new List<ContextMenuItem>();
+
+        if (focusItem != null)
+        {
+            items.Add(ContextMenuItem.Header(focusItem.ItemName));
+            string srcDungeon = ItemSources.GetPrimaryDungeonForItem(focusItem.ItemName) ?? first.DungeonName;
+            var addChildren = State.DreamSetFolders.Select(folder =>
+            {
+                string f = folder;
+                return ContextMenuItem.ActionItem(f, () =>
+                    State.AddWishlistTarget(focusItem.ItemName, srcDungeon, focusItem.Rarity, focusItem.IsShiny, 0.01, focusItem.ItemId, f));
+            }).ToList();
+            items.Add(ContextMenuItem.Submenu("Add to Dream Set", addChildren));
+            items.Add(ContextMenuItem.ActionItem("Copy Item Name", () => _ = JS.InvokeVoidAsync("rotmgCopyText", focusItem.ItemName)));
+            items.Add(ContextMenuItem.Divider());
+        }
+        else
+        {
+            items.Add(ContextMenuItem.Header($"{first.DungeonName} ({Math.Round(totalScore):N0} pts)"));
+        }
+
+        items.Add(ContextMenuItem.ActionItem("Copy Bag Summary", () =>
+        {
+            var notable = bag.Where(i => i.RarityScore > 0).OrderByDescending(i => i.RarityScore).ToList();
+            var list = notable.Count > 0 ? notable : bag;
+            string contents = string.Join(" + ", list.Select(i =>
+                $"{i.ItemName}{(i.Rarity > ItemRarity.Common ? $" ({i.Rarity})" : "")}"));
+            string summary = $"{first.DungeonName} — {contents} [{Math.Round(totalScore):N0} pts]";
+            _ = JS.InvokeVoidAsync("rotmgCopyText", summary);
+        }));
+
+        ContextMenu.Show(e.ClientX, e.ClientY, items);
+    }
 }

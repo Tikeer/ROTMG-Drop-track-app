@@ -198,8 +198,8 @@ public class GameDataService
             "RotmgTracker");
         Directory.CreateDirectory(_appDataDir);
 
-        // Podbicie wersji katalogu itemów (v10: przywrócone klasyczne bronie BASETYPE, usunięte nieosiągalne T8 abilities i T0 starter gear)
-        _itemCatalogPath = Path.Combine(_appDataDir, "item_catalog_v10.json");
+        // Podbicie wersji katalogu itemów (v11: usunięte warianty - Chaos / - Midas / - Jade / - Overcharged + odświeżenie pod S32)
+        _itemCatalogPath = Path.Combine(_appDataDir, "item_catalog_v11.json");
         _enemyCatalogPath = Path.Combine(_appDataDir, "enemy_catalog_v9.json");
         _portalCatalogPath = Path.Combine(_appDataDir, "portal_catalog_v4.json");
         _markCatalogPath = Path.Combine(_appDataDir, "mark_catalog_v4.json");
@@ -972,12 +972,15 @@ public class GameDataService
         xmlBagType = 0;
 
         // Odrzucamy przedmioty testowe / dev DECA (Testiken*, Testing *, *1Rarity..4Rarity, Trick *)
+        // oraz warianty specjalne z myślnikiem (- Chaos, - Midas, - Jade, - Overcharged).
         // UWAGA: etykieta BASETYPE oznacza klasyczne bronie (Sword/Dagger/Bow/Wand/Staff/Katana, w tym Sword of Majesty) — NIE wolno jej odrzucać!
         if (idName.StartsWith("Testiken", StringComparison.OrdinalIgnoreCase) ||
             idName.StartsWith("Testing ", StringComparison.OrdinalIgnoreCase) ||
             displayName.StartsWith("Testing ", StringComparison.OrdinalIgnoreCase) ||
             idName.StartsWith("Trick ", StringComparison.OrdinalIgnoreCase) ||
-            Regex.IsMatch(idName, @"\d+Rarity$", RegexOptions.IgnoreCase))
+            Regex.IsMatch(idName, @"\d+Rarity$", RegexOptions.IgnoreCase) ||
+            Regex.IsMatch(displayName, @"\s-\s*(?:Chaos|Midas|Jade|Overcharged)\b", RegexOptions.IgnoreCase) ||
+            Regex.IsMatch(idName, @"\s-\s*(?:Chaos|Midas|Jade|Overcharged)\b", RegexOptions.IgnoreCase))
         {
             return false;
         }

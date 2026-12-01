@@ -1,6 +1,9 @@
 @inherits StateAwareComponent
+@using Microsoft.JSInterop
 @inject GameDataService GameData
 @inject ItemSourceService ItemSources
+@inject ContextMenuService ContextMenu
+@inject IJSRuntime JS
 
 @{
     var scopedLoot = State.GetLootSnapshot(Scope);
@@ -167,7 +170,10 @@ else
             bool achieved = wish.IsCompleted || matchedDrops > 0;
             int spriteItemId = ResolveWishlistSpriteId(wish, itemsByName);
 
-            <div class="dream-item-card @(achieved ? "is-achieved" : "")">
+            <div class="dream-item-card @(achieved ? "is-achieved" : "")"
+                 @oncontextmenu="e => OpenDreamItemMenu(wish, e)"
+                 @oncontextmenu:preventDefault="true"
+                 @oncontextmenu:stopPropagation="true">
                 <div class="dream-item-top">
                     @if (spriteItemId > 0)
                     {
@@ -436,7 +442,15 @@ else
     private void ConfirmCreateFolder()
     {
         if (!string.IsNullOrWhiteSpace(_newFolderName))
-            State.CreateDreamSetFolder(_newFolderName);
+        {
+            string created = _newFolderName.Trim();
+            State.CreateDreamSetFolder(created);
+            if (_pendingMoveItemId.HasValue)
+            {
+                State.MoveWishlistTargetToFolder(_pendingMoveItemId.Value, created);
+                _pendingMoveItemId = null;
+            }
+        }
         _showFolderModal = false;
     }
 
@@ -606,6 +620,25 @@ else
         return itemsByName.TryGetValue(baseName, out var baseMeta) ? baseMeta.ItemId : 0;
     }
 
+    private static readonly Dictionary<string, string[]> EquivalentDungeonRuns = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Forax"] = ["Forax", "Neo Forax"],
+        ["Katalund"] = ["Katalund", "Neo Katalund"],
+        ["Malogia"] = ["Malogia", "Neo Malogia"],
+        ["Untaris"] = ["Untaris", "Neo Untaris"]
+    };
+
+    private static bool MatchesTargetDungeonRun(string runDungeon, string targetDungeon)
+    {
+        if (string.Equals(runDungeon, targetDungeon, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        if (EquivalentDungeonRuns.TryGetValue(targetDungeon, out var equivalents))
+            return equivalents.Any(d => string.Equals(runDungeon, d, StringComparison.OrdinalIgnoreCase));
+
+        return false;
+    }
+
     private static int CountRunsSinceAdded(WishlistTarget wish, IReadOnlyList<DungeonRunRecord> scopedRuns)
     {
         if (string.IsNullOrWhiteSpace(wish.TargetDungeonName) ||
@@ -617,9 +650,83 @@ else
         }
 
         return scopedRuns.Count(r =>
-            string.Equals(r.DungeonName, wish.TargetDungeonName, StringComparison.OrdinalIgnoreCase) &&
+            MatchesTargetDungeonRun(r.DungeonName, wish.TargetDungeonName) &&
             r.CompletedAt >= wish.CreatedAt &&
             (wish.CompletedAt == null || r.CompletedAt <= wish.CompletedAt));
+    }
+
+    private Guid? _pendingMoveItemId;
+
+    private void OpenDreamItemMenu(WishlistTarget wish, MouseEventArgs e)
+    {
+        var moveChildren = new List<ContextMenuItem>();
+        foreach (var folder in State.DreamSetFolders)
+        {
+            string targetFolder = folder;
+            bool isCurrent = string.Equals(wish.FolderName, folder, StringComparison.OrdinalIgnoreCase);
+            moveChildren.Add(ContextMenuItem.ActionItem(
+                folder,
+                () => State.MoveWishlistTargetToFolder(wish.Id, targetFolder),
+                badge: isCurrent ? "✓" : null));
+        }
+        moveChildren.Add(ContextMenuItem.Divider());
+        moveChildren.Add(ContextMenuItem.ActionItem("+ New Set...", () =>
+        {
+            _pendingMoveItemId = wish.Id;
+            OpenNewFolderModal();
+        }));
+
+        var rarityChildren = new List<ContextMenuItem>();
+        foreach (var r in Enum.GetValues<ItemRarity>())
+        {
+            ItemRarity captured = r;
+            string col = r switch
+            {
+                ItemRarity.Uncommon => "#22c55e",
+                ItemRarity.Rare => "#38bdf8",
+                ItemRarity.Legendary => "#c084fc",
+                ItemRarity.Divine => "#fbbf24",
+                _ => ""
+            };
+            rarityChildren.Add(ContextMenuItem.ActionItem(
+                $"{r}+",
+                () => State.UpdateWishlistTargetOptions(wish.Id, minRarity: captured),
+                badge: wish.MinimumRarity == r ? "✓" : null,
+                color: string.IsNullOrEmpty(col) ? null : col));
+        }
+
+        var items = new List<ContextMenuItem>
+        {
+            ContextMenuItem.Header(wish.ItemName),
+            ContextMenuItem.Submenu("Move to Set", moveChildren, badge: wish.FolderName),
+            ContextMenuItem.Submenu("Minimum Rarity", rarityChildren, badge: wish.MinimumRarity.ToString()),
+            ContextMenuItem.ActionItem(
+                wish.RequireShiny ? "Disable Shiny Only" : "Require Shiny Only",
+                () => State.UpdateWishlistTargetOptions(wish.Id, requireShiny: !wish.RequireShiny)),
+        };
+
+        if (!string.IsNullOrWhiteSpace(wish.TargetDungeonName) &&
+            !wish.TargetDungeonName.Equals("Any Dungeon", StringComparison.OrdinalIgnoreCase))
+        {
+            items.Add(ContextMenuItem.ActionItem(
+                $"Filter: {wish.TargetDungeonName}",
+                () =>
+                {
+                    _dungeonFilter = wish.TargetDungeonName;
+                    StateHasChanged();
+                }));
+        }
+
+        items.Add(ContextMenuItem.ActionItem("Copy Item Name", () => CopyText(wish.ItemName)));
+        items.Add(ContextMenuItem.Divider());
+        items.Add(ContextMenuItem.ActionItem("Remove from Dream Set", () => State.RemoveWishlistTarget(wish.Id), isDanger: true));
+
+        ContextMenu.Show(e.ClientX, e.ClientY, items);
+    }
+
+    private void CopyText(string text)
+    {
+        _ = JS.InvokeVoidAsync("rotmgCopyText", text);
     }
 
     private static int CountMatchingDrops(WishlistTarget wish, IReadOnlyList<LootDropRecord> scopedLoot)

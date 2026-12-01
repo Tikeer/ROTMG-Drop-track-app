@@ -1,5 +1,6 @@
 @inherits StateAwareComponent
 @inject UiSettings UiSettings
+@inject ContextMenuService ContextMenu
 
 @{
     var active = State.ActiveCharacter;
@@ -90,6 +91,9 @@
                          @onmousedown="e => OnPillMouseDown(key, e)"
                          @onmouseenter="() => OnPillMouseEnter(key)"
                          @onmouseup="OnDragEnd"
+                         @oncontextmenu="OnPillContextMenu"
+                         @oncontextmenu:preventDefault="true"
+                         @oncontextmenu:stopPropagation="true"
                          title="Base fame &amp; Est. Death Fame • Hold &amp; slide to reorder">
                         <GameSprite UiSpriteName="fame_icon" Size="15" />
                         <span class="stat-pill-label">Fame</span>
@@ -123,6 +127,9 @@
                          @onmousedown="e => OnPillMouseDown(key, e)"
                          @onmouseenter="() => OnPillMouseEnter(key)"
                          @onmouseup="OnDragEnd"
+                         @oncontextmenu="OnPillContextMenu"
+                         @oncontextmenu:preventDefault="true"
+                         @oncontextmenu:stopPropagation="true"
                          title="@FormatExaltTooltip(exalts) • Hold &amp; slide to reorder">
                         <span class="stat-pill-label">Exalt</span>
                         <span class="stat-pill-value @(active.TotalExaltations > 0 ? "exalt-active" : "")">
@@ -150,6 +157,9 @@
                          @onmousedown="e => OnPillMouseDown(key, e)"
                          @onmouseenter="() => OnPillMouseEnter(key)"
                          @onmouseup="OnDragEnd"
+                         @oncontextmenu="OnPillContextMenu"
+                         @oncontextmenu:preventDefault="true"
+                         @oncontextmenu:stopPropagation="true"
                          title="Account rank stars (stat 30, synced passively • Hold &amp; slide to reorder)">
                         @if (Sprites.TryGetUiSprite("StarIcon", out _))
                         {
@@ -174,11 +184,52 @@
                          @onmousedown="e => OnPillMouseDown(key, e)"
                          @onmouseenter="() => OnPillMouseEnter(key)"
                          @onmouseup="OnDragEnd"
+                         @oncontextmenu="OnPillContextMenu"
+                         @oncontextmenu:preventDefault="true"
+                         @oncontextmenu:stopPropagation="true"
                          title="Realm Gold (stat 35, synced passively • Hold &amp; slide to reorder)">
                         <GameSprite UiSpriteName="gold_icon" Size="15" />
                         <span class="stat-pill-label">Gold</span>
                         <span class="stat-pill-value" style="color: #fbbf24;">@State.AccountGold.ToString("N0")</span>
                     </div>
+                    break;
+
+                case "season":
+                    @if (TryFormatCountdown(UiSettings.SeasonEndDate, out var seasonLeft, out var seasonUrgent))
+                    {
+                        <div @key="key"
+                             class="stat-pill char-stat-draggable @(isDragging ? "is-dragging" : "")"
+                             @onmousedown="e => OnPillMouseDown(key, e)"
+                             @onmouseenter="() => OnPillMouseEnter(key)"
+                             @onmouseup="OnDragEnd"
+                             @oncontextmenu="OnPillContextMenu"
+                             @oncontextmenu:preventDefault="true"
+                             @oncontextmenu:stopPropagation="true"
+                             title="Season @State.CurrentSeasonTag ends on @UiSettings.SeasonEndDate (edit in Settings • Hold &amp; slide to reorder)">
+                            <UiIcon Name="clock" Size="13" />
+                            <span class="stat-pill-label">@State.CurrentSeasonTag</span>
+                            <span class="stat-pill-value" style="color: @(seasonUrgent ? "#f87171" : "var(--accent-white)");">@seasonLeft</span>
+                        </div>
+                    }
+                    break;
+
+                case "pass":
+                    @if (TryFormatCountdown(UiSettings.PassEndDate, out var passLeft, out var passUrgent))
+                    {
+                        <div @key="key"
+                             class="stat-pill char-stat-draggable @(isDragging ? "is-dragging" : "")"
+                             @onmousedown="e => OnPillMouseDown(key, e)"
+                             @onmouseenter="() => OnPillMouseEnter(key)"
+                             @onmouseup="OnDragEnd"
+                             @oncontextmenu="OnPillContextMenu"
+                             @oncontextmenu:preventDefault="true"
+                             @oncontextmenu:stopPropagation="true"
+                             title="Battle Pass ends on @UiSettings.PassEndDate (edit in Settings • Hold &amp; slide to reorder)">
+                            <UiIcon Name="scroll" Size="13" />
+                            <span class="stat-pill-label">Pass</span>
+                            <span class="stat-pill-value" style="color: @(passUrgent ? "#f87171" : "var(--accent-gold)");">@passLeft</span>
+                        </div>
+                    }
                     break;
             }
         }
@@ -333,6 +384,44 @@
     private void OnDragEnd()
     {
         _draggingKey = null;
+    }
+
+    private void OnPillContextMenu(MouseEventArgs e)
+    {
+        ContextMenu.Show(e.ClientX, e.ClientY,
+        [
+            ContextMenuItem.Header("Character Bar Pills"),
+            ContextMenuItem.ActionItem("Reset Default Pill Order", UiSettings.ResetCharacterBarOrder)
+        ]);
+    }
+
+    private static bool TryFormatCountdown(string isoDate, out string text, out bool isUrgent)
+    {
+        text = string.Empty;
+        isUrgent = false;
+        if (string.IsNullOrWhiteSpace(isoDate) || !DateTime.TryParse(isoDate, out var endDate))
+            return false;
+
+        var remaining = endDate.Date.AddDays(1) - DateTime.Now;
+        if (remaining.TotalMinutes <= 0)
+        {
+            text = "Ended";
+            isUrgent = true;
+            return true;
+        }
+
+        if (remaining.TotalDays >= 1)
+        {
+            int days = (int)Math.Floor(remaining.TotalDays);
+            text = $"{days}d left";
+            isUrgent = days <= 3;
+            return true;
+        }
+
+        int hours = Math.Max(1, (int)Math.Floor(remaining.TotalHours));
+        text = $"{hours}h left";
+        isUrgent = true;
+        return true;
     }
 
     private void OnNewCharClassChanged(string val)

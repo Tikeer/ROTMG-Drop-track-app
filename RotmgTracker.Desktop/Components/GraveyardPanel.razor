@@ -1,5 +1,7 @@
 @inherits StateAwareComponent
 @inject GameDataService GameData
+@inject ContextMenuService ContextMenu
+@inject IJSRuntime JS
 
 @{
     var graves = State.Data.Graveyard;
@@ -52,7 +54,11 @@ else
     <div class="quest-list">
         @foreach (var dead in graves)
         {
-            <div class="grave-card">
+            var est = estByChar[dead.Id];
+            <div class="grave-card"
+                 @oncontextmenu="e => OpenGraveMenu(dead, est.EstimatedDeathFame, e)"
+                 @oncontextmenu:preventDefault="true"
+                 @oncontextmenu:stopPropagation="true">
                 <div class="grave-main">
                     <div class="grave-avatar">
                         <GameSprite Class="dead.Class" SkinId="dead.SkinId" Size="38" Title="@dead.Class.ToString()" />
@@ -129,7 +135,6 @@ else
                         }
                         else
                         {
-                            var est = estByChar[dead.Id];
                             <strong style="color: var(--accent-gold);" title="Estimated from Base Fame + @dead.MaxedStats/8 maxing + @est.CompletedUniqueDungeons tracked dungeon types">
                                 ~@est.EstimatedDeathFame.ToString("N0")
                             </strong>
@@ -179,5 +184,20 @@ else
         if (_pendingDelete == null) return;
         State.RemoveGraveyardEntry(_pendingDelete.Id);
         _pendingDelete = null;
+    }
+
+    private void OpenGraveMenu(CharacterSession dead, int estimatedDeathFame, MouseEventArgs e)
+    {
+        int fameShown = dead.TotalFame > 0 ? dead.TotalFame : estimatedDeathFame;
+        string famePrefix = dead.TotalFame > 0 ? "" : "~";
+        string epitaph = $"{dead.FormattedTitle} ({(dead.IsSeasonal ? $"SSNL {dead.SeasonTag}" : $"Reg {dead.SeasonTag}")}) — Killed by {dead.KilledBy ?? "Unknown"} in {dead.DeathDungeon ?? "Unknown"} | Base Fame: {dead.BaseFame:N0}, Death Fame: {famePrefix}{fameShown:N0}, Drops: {dead.TotalDrops}";
+
+        ContextMenu.Show(e.ClientX, e.ClientY,
+        [
+            ContextMenuItem.Header(dead.FormattedTitle),
+            ContextMenuItem.ActionItem("Copy Epitaph", () => _ = JS.InvokeVoidAsync("rotmgCopyText", epitaph)),
+            ContextMenuItem.Divider(),
+            ContextMenuItem.ActionItem("Delete Entry", () => RequestDelete(dead), isDanger: true)
+        ]);
     }
 }

@@ -1,5 +1,9 @@
 @inherits StateAwareComponent
+@using Microsoft.JSInterop
 @inject GameDataService GameData
+@inject ItemSourceService ItemSources
+@inject ContextMenuService ContextMenu
+@inject IJSRuntime JS
 
 @{
     var ch = State.ActiveCharacter;
@@ -87,14 +91,18 @@
                         bool hasMeta = GameData.TryGetItem(eqId, out var eqMeta);
                         string eqName = hasMeta ? eqMeta.Name : $"Item 0x{eqId:X4}";
                         bool eqShiny = hasMeta && eqMeta.IsShiny;
-                        <ItemSprite ItemId="eqId"
-                                    ItemName="@eqName"
-                                    Rarity="eqRarity"
-                                    IsShiny="eqShiny"
-                                    DropQuality="@(hasMeta ? eqMeta.Quality : null)"
-                                    Enchantments="@eqEnchants"
-                                    ExtraMeta="@slotLabel"
-                                    Size="40" />
+                        <span @oncontextmenu="e => OpenEquippedMenu(eqId, eqName, eqRarity, eqShiny, e)"
+                              @oncontextmenu:preventDefault="true"
+                              @oncontextmenu:stopPropagation="true">
+                            <ItemSprite ItemId="eqId"
+                                        ItemName="@eqName"
+                                        Rarity="eqRarity"
+                                        IsShiny="eqShiny"
+                                        DropQuality="@(hasMeta ? eqMeta.Quality : null)"
+                                        Enchantments="@eqEnchants"
+                                        ExtraMeta="@slotLabel"
+                                        Size="40" />
+                        </span>
                     }
                     else
                     {
@@ -221,4 +229,22 @@
 @code {
     // D4: Profile defaults to Active Character with a quick toggle to All Characters
     private DataScope _scope = DataScope.ActiveCharacter;
+
+    private void OpenEquippedMenu(int itemId, string itemName, ItemRarity rarity, bool isShiny, MouseEventArgs e)
+    {
+        string dungeon = ItemSources.GetPrimaryDungeonForItem(itemName) ?? "Any Dungeon";
+        var addChildren = State.DreamSetFolders.Select(folder =>
+        {
+            string f = folder;
+            return ContextMenuItem.ActionItem(f, () =>
+                State.AddWishlistTarget(itemName, dungeon, rarity, isShiny, 0.01, itemId, f));
+        }).ToList();
+
+        ContextMenu.Show(e.ClientX, e.ClientY,
+        [
+            ContextMenuItem.Header(itemName),
+            ContextMenuItem.Submenu("Add to Dream Set", addChildren),
+            ContextMenuItem.ActionItem("Copy Item Name", () => _ = JS.InvokeVoidAsync("rotmgCopyText", itemName))
+        ]);
+    }
 }

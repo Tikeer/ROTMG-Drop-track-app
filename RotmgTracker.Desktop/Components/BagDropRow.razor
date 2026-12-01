@@ -1,4 +1,9 @@
 @* Compact sprite-only bag drop row shared by Live Feed (DashboardPanel) and Loot History (LootPanel). *@
+@using Microsoft.JSInterop
+@inject TrackerStateService State
+@inject ItemSourceService ItemSources
+@inject ContextMenuService ContextMenu
+@inject IJSRuntime JS
 
 @{
     var first = BagGroup[0];
@@ -7,7 +12,10 @@
 }
 
 <div class="drop-log-row @(Compact ? "drop-log-row-compact" : "")"
-     style="border-left: 4px solid @UiHelpers.GetRarityBorderColor(bestItem.Rarity, bestItem.IsShiny);">
+     style="border-left: 4px solid @UiHelpers.GetRarityBorderColor(bestItem.Rarity, bestItem.IsShiny);"
+     @oncontextmenu="e => OpenBagMenu(bestItem, e)"
+     @oncontextmenu:preventDefault="true"
+     @oncontextmenu:stopPropagation="true">
     <div class="drop-log-time">
         <div class="inline-meta-item" style="font-weight: 700; color: var(--text-primary);">
             <UiIcon Name="clock" Size="12" />
@@ -53,16 +61,21 @@
     <div class="drop-items-strip">
         @foreach (var item in BagGroup)
         {
+            var captured = item;
             var capturedId = item.Id;
-            <ItemSprite ItemId="item.ItemId"
-                        ItemName="@item.ItemName"
-                        Rarity="item.Rarity"
-                        IsShiny="item.IsShiny"
-                        DropQuality="item.BagType"
-                        RarityScore="item.RarityScore"
-                        Enchantments="@item.Enchantments"
-                        Size="@(Compact ? 38 : 42)"
-                        OnRemove="AllowRemove ? EventCallback.Factory.Create(this, () => OnRemoveItem.InvokeAsync(capturedId)) : default" />
+            <span @oncontextmenu="e => OpenBagMenu(captured, e)"
+                  @oncontextmenu:preventDefault="true"
+                  @oncontextmenu:stopPropagation="true">
+                <ItemSprite ItemId="item.ItemId"
+                            ItemName="@item.ItemName"
+                            Rarity="item.Rarity"
+                            IsShiny="item.IsShiny"
+                            DropQuality="item.BagType"
+                            RarityScore="item.RarityScore"
+                            Enchantments="@item.Enchantments"
+                            Size="@(Compact ? 38 : 42)"
+                            OnRemove="AllowRemove ? EventCallback.Factory.Create(this, () => OnRemoveItem.InvokeAsync(capturedId)) : default" />
+            </span>
         }
     </div>
 
@@ -89,7 +102,66 @@
 @code {
     [Parameter, EditorRequired] public List<LootDropRecord> BagGroup { get; set; } = new();
     [Parameter] public EventCallback<Guid> OnOpenFight { get; set; }
+    [Parameter] public EventCallback<string> OnFilterDungeon { get; set; }
+    [Parameter] public EventCallback<Guid> OnFilterCharacter { get; set; }
     [Parameter] public bool AllowRemove { get; set; }
     [Parameter] public EventCallback<Guid> OnRemoveItem { get; set; }
     [Parameter] public bool Compact { get; set; }
+
+    private void OpenBagMenu(LootDropRecord focusItem, MouseEventArgs e)
+    {
+        var first = BagGroup[0];
+        double totalScore = BagGroup.Sum(i => i.RarityScore);
+
+        var items = new List<ContextMenuItem>
+        {
+            ContextMenuItem.Header(focusItem.ItemName)
+        };
+
+        if (first.CombatSessionId.HasValue && OnOpenFight.HasDelegate)
+        {
+            Guid fightId = first.CombatSessionId.Value;
+            items.Add(ContextMenuItem.ActionItem("View Boss Fight DPS", () => _ = OnOpenFight.InvokeAsync(fightId), color: "#fbbf24"));
+        }
+
+        if (OnFilterDungeon.HasDelegate && !string.IsNullOrWhiteSpace(first.DungeonName))
+        {
+            string dName = first.DungeonName;
+            items.Add(ContextMenuItem.ActionItem($"Filter Dungeon: {dName}", () => _ = OnFilterDungeon.InvokeAsync(dName)));
+        }
+
+        if (OnFilterCharacter.HasDelegate && first.CharacterId != Guid.Empty)
+        {
+            Guid cId = first.CharacterId;
+            items.Add(ContextMenuItem.ActionItem($"Filter Character: {first.CharacterName}", () => _ = OnFilterCharacter.InvokeAsync(cId)));
+        }
+
+        if (focusItem.BagType != DropType.Other)
+        {
+            string srcDungeon = ItemSources.GetPrimaryDungeonForItem(focusItem.ItemName) ?? first.DungeonName;
+            var addChildren = State.DreamSetFolders.Select(folder =>
+            {
+                string f = folder;
+                return ContextMenuItem.ActionItem(f, () =>
+                    State.AddWishlistTarget(focusItem.ItemName, srcDungeon, focusItem.Rarity, focusItem.IsShiny, 0.01, focusItem.ItemId, f));
+            }).ToList();
+            items.Add(ContextMenuItem.Submenu("Add to Dream Set", addChildren));
+        }
+
+        items.Add(ContextMenuItem.Divider());
+        items.Add(ContextMenuItem.ActionItem("Copy Item Name", () => _ = JS.InvokeVoidAsync("rotmgCopyText", focusItem.ItemName)));
+        items.Add(ContextMenuItem.ActionItem("Copy Bag Summary", () =>
+        {
+            var notable = BagGroup.Where(i => i.BagType != DropType.Other).ToList();
+            var list = notable.Count > 0 ? notable : BagGroup;
+            string contents = string.Join(" + ", list.Select(i =>
+                $"{i.ItemName}{(i.Rarity > ItemRarity.Common ? $" ({i.Rarity})" : "")}"));
+            string summary = totalScore > 0
+                ? $"{first.DungeonName} — {contents} [{Math.Round(totalScore):N0} pts]"
+                : $"{first.DungeonName} — {contents}";
+            _ = JS.InvokeVoidAsync("rotmgCopyText", summary);
+        }));
+
+        ContextMenu.Show(e.ClientX, e.ClientY, items);
+    }
 }

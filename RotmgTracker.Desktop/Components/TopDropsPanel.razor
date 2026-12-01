@@ -1,4 +1,7 @@
 @inherits StateAwareComponent
+@inject ItemSourceService ItemSources
+@inject ContextMenuService ContextMenu
+@inject IJSRuntime JS
 
 @{
     var allTop = State.GetLootSnapshot(Scope)
@@ -35,7 +38,11 @@ else
     <div class="profile-col-list">
         @foreach (var drop in topDrops)
         {
-            <div class="top-drop-card" style="border-left: 3px solid @UiHelpers.GetRarityBorderColor(drop.Rarity, drop.IsShiny);">
+            <div class="top-drop-card"
+                 style="border-left: 3px solid @UiHelpers.GetRarityBorderColor(drop.Rarity, drop.IsShiny);"
+                 @oncontextmenu="e => OpenDropMenu(drop, e)"
+                 @oncontextmenu:preventDefault="true"
+                 @oncontextmenu:stopPropagation="true">
                 <span class="top-drop-rank">#@rank</span>
 
                 <ItemSprite ItemId="drop.ItemId"
@@ -81,4 +88,22 @@ else
     [Parameter] public DataScope Scope { get; set; } = DataScope.ActiveCharacter;
 
     private bool _showTen;
+
+    private void OpenDropMenu(LootDropRecord drop, MouseEventArgs e)
+    {
+        string srcDungeon = ItemSources.GetPrimaryDungeonForItem(drop.ItemName) ?? drop.DungeonName;
+        var addChildren = State.DreamSetFolders.Select(folder =>
+        {
+            string f = folder;
+            return ContextMenuItem.ActionItem(f, () =>
+                State.AddWishlistTarget(drop.ItemName, srcDungeon, drop.Rarity, drop.IsShiny, 0.01, drop.ItemId, f));
+        }).ToList();
+
+        ContextMenu.Show(e.ClientX, e.ClientY,
+        [
+            ContextMenuItem.Header(drop.ItemName),
+            ContextMenuItem.Submenu("Add to Dream Set", addChildren),
+            ContextMenuItem.ActionItem("Copy Item Name", () => _ = JS.InvokeVoidAsync("rotmgCopyText", drop.ItemName))
+        ]);
+    }
 }

@@ -139,7 +139,9 @@ else
         {
             <BagDropRow BagGroup="bagGroup"
                         Compact="true"
-                        OnOpenFight="OnOpenFight" />
+                        OnOpenFight="OnOpenFight"
+                        OnFilterDungeon="FilterByDungeon"
+                        OnFilterCharacter="FilterByCharacter" />
         }
     </div>
 
@@ -190,6 +192,19 @@ else
 
     private void OnFiltersChanged()
     {
+        _visibleBags = FeedStep;
+    }
+
+    private void FilterByDungeon(string dungeon)
+    {
+        _filter.Dungeon = dungeon;
+        _visibleBags = FeedStep;
+    }
+
+    private void FilterByCharacter(Guid charId)
+    {
+        State.SelectCharacter(charId);
+        _filter.Scope = DataScope.ActiveCharacter;
         _visibleBags = FeedStep;
     }
 

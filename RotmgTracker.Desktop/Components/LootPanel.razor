@@ -38,7 +38,9 @@ else
             <BagDropRow BagGroup="bagGroup"
                         AllowRemove="true"
                         OnRemoveItem="HandleRemoveItem"
-                        OnOpenFight="OnOpenFight" />
+                        OnOpenFight="OnOpenFight"
+                        OnFilterDungeon="FilterByDungeon"
+                        OnFilterCharacter="FilterByCharacter" />
         }
     </div>
 
@@ -68,6 +70,19 @@ else
 
     private void OnFiltersChanged()
     {
+        _visibleBags = _pageSize;
+    }
+
+    private void FilterByDungeon(string dungeon)
+    {
+        _filter.Dungeon = dungeon;
+        _visibleBags = _pageSize;
+    }
+
+    private void FilterByCharacter(Guid charId)
+    {
+        State.SelectCharacter(charId);
+        _filter.Scope = DataScope.ActiveCharacter;
         _visibleBags = _pageSize;
     }
 

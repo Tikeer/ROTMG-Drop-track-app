@@ -10,6 +10,48 @@
 <body>
 <div id="app">Loading RotMG Tracker...</div>
 
+<script>
+    window.__rotmgDebugMode = false;
+
+    window.rotmgSetDebugMode = function (enabled) {
+        window.__rotmgDebugMode = !!enabled;
+    };
+
+    // Disable browser native context menu (Inspect / Reload) globally,
+    // except inside text inputs/textareas (standard Copy/Paste) or when Developer Mode is enabled.
+    document.addEventListener('contextmenu', function (e) {
+        if (window.__rotmgDebugMode) return;
+        const el = e.target;
+        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) {
+            return;
+        }
+        e.preventDefault();
+    });
+
+    window.rotmgCopyText = async function (text) {
+        if (!text) return false;
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text);
+                return true;
+            }
+        } catch (e) {}
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            return true;
+        } catch (e) {
+            return false;
+        }
+    };
+</script>
 <script src="_framework/blazor.webview.js"></script>
 </body>
 </html>
