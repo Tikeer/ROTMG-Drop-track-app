@@ -409,10 +409,6 @@
         {
           "item": "Alien Core: Corrosion",
           "boss": "Acidus"
-        },
-        {
-          "item": "Locked Reactor",
-          "boss": "Alien Forge"
         }
       ]
     },
@@ -742,6 +738,71 @@
       ],
       "st": []
     },
+    "Item Forge (Craft-Only)": {
+      "bosses": [
+        {
+          "boss": "Moonlight (Soul Fire)",
+          "items": [
+            "Fortitude",
+            "Mischief",
+            "Vigor"
+          ]
+        },
+        {
+          "boss": "Spectral (Soul Extract)",
+          "items": [
+            "Amulet of Restoration",
+            "Boundless Vessel",
+            "Deliverance",
+            "Pandemic Poison"
+          ]
+        },
+        {
+          "boss": "Kogbold (Enhancement Core)",
+          "items": [
+            "Atavistic Soul Sabre",
+            "Clockwork Repeater",
+            "Mechanical Kogbold Limb",
+            "Socket Blade"
+          ]
+        },
+        {
+          "boss": "Heirlooms (Memories)",
+          "items": [
+            "Stoneborn Husk",
+            "Teratoma"
+          ]
+        },
+        {
+          "boss": "Alien & Neo Alien Forge",
+          "items": [
+            "Entropy Reactor",
+            "Loaded Core",
+            "Locked Reactor",
+            "Neo Acidic Slasher",
+            "Neo Blazon Bow",
+            "Neo Comet of Calamity",
+            "Neo Corrosion Cutter",
+            "Neo Dueling Daggers",
+            "Neo Entropy Reactor",
+            "Neo Fire Blade",
+            "Neo Fitted Protective Matrix",
+            "Neo Foramite Staff",
+            "Neo Gaseous Glaive",
+            "Neo Heavy Protective Matrix",
+            "Neo Laser Rifle",
+            "Neo Loaded Core",
+            "Neo Magic Protective Matrix",
+            "Neo Moonbeam Blade",
+            "Neo Reality Reactor",
+            "Neo Snowblind Wand",
+            "Neo Sun's Judgement",
+            "Neo Warlord Wand"
+          ]
+        }
+      ],
+      "st": []
+    },
     "Katalund": {
       "bosses": [
         {
@@ -771,18 +832,14 @@
         {
           "boss": "Factory Control Core",
           "items": [
-            "Atavistic Soul Sabre",
             "Brain Cube",
             "Chain Dagger",
-            "Clockwork Repeater",
             "Frost Storm Bow",
             "Kogbold Cower Shield",
             "Kogbold Multitool",
             "Laser Pointer",
-            "Mechanical Kogbold Limb",
             "Robotic Ring of the Crucible",
-            "Scepter of Rust",
-            "Socket Blade"
+            "Scepter of Rust"
           ]
         },
         {
@@ -1122,14 +1179,6 @@
         {
           "item": "Alien Core: Power",
           "boss": "Suesogian"
-        },
-        {
-          "item": "Entropy Reactor",
-          "boss": "Alien Forge"
-        },
-        {
-          "item": "Loaded Core",
-          "boss": "Alien Forge"
         }
       ]
     },
@@ -1190,7 +1239,6 @@
             "Flowering Kimono",
             "Intermediate Fishing Rod",
             "Master Fishing Rod",
-            "Mischief",
             "Rain Maker",
             "Sage's Wakibiki",
             "Taiko Drums"
@@ -1206,8 +1254,7 @@
             "Makakoyumi",
             "Rain Maker",
             "Sage's Wakibiki",
-            "Taiko Drums",
-            "Vigor"
+            "Taiko Drums"
           ]
         },
         {
@@ -1217,7 +1264,6 @@
             "Elegant Parasol",
             "Ethereal Happi",
             "Flowering Kimono",
-            "Fortitude",
             "Rain Maker",
             "Sage's Wakibiki",
             "Taiko Drums",
@@ -1350,18 +1396,6 @@
         {
           "item": "Neo Alien Core: Power",
           "boss": "King Suesogian I"
-        },
-        {
-          "item": "Neo Entropy Reactor",
-          "boss": "Neo Alien Forge"
-        },
-        {
-          "item": "Neo Loaded Core",
-          "boss": "Neo Alien Forge"
-        },
-        {
-          "item": "Neo Reality Reactor",
-          "boss": "Neo Alien Forge"
         }
       ]
     },
@@ -2080,7 +2114,6 @@
             "Helm of the Jack-o'-naut",
             "Icebreaker Maul",
             "Jailer's Scythe",
-            "Neo Laser Rifle",
             "Orb of Terror",
             "Phantasm Dirk",
             "Trap of the Blood Spirit",
@@ -2295,17 +2328,13 @@
         {
           "boss": "Soulwarden Murcian",
           "items": [
-            "Amulet of Restoration",
             "Blood Ritual Tools",
-            "Boundless Vessel",
             "Cackling Straitjacket",
             "Command Cornea",
             "Damnation",
-            "Deliverance",
             "Motivational Megaphone",
             "Ocular Entrapment",
             "Overwhelming Axehead",
-            "Pandemic Poison",
             "Sinister Syringes",
             "Tools of the Tarnished",
             "Wretched Rags"
@@ -2340,6 +2369,170 @@
         }
       ],
       "st": []
+    },
+    "Stromwell's Rift": {
+      "bosses": [
+        {
+          "boss": "Inspector Stromwell (Expert)",
+          "items": [
+            "Hawkmaster Sigil",
+            "Legion Elite Bow",
+            "Legion Elite Cloak",
+            "Legion Elite Dagger",
+            "Legion Elite Drums",
+            "Legion Elite Helm",
+            "Legion Elite Katana",
+            "Legion Elite Leather Armor",
+            "Legion Elite Mace",
+            "Legion Elite Orb",
+            "Legion Elite Plate Armor",
+            "Legion Elite Poison",
+            "Legion Elite Prism",
+            "Legion Elite Quiver",
+            "Legion Elite Robe",
+            "Legion Elite Scepter",
+            "Legion Elite Seal",
+            "Legion Elite Sheath",
+            "Legion Elite Shield",
+            "Legion Elite Sigil",
+            "Legion Elite Skull",
+            "Legion Elite Spell",
+            "Legion Elite Staff",
+            "Legion Elite Star",
+            "Legion Elite Sword",
+            "Legion Elite Tome",
+            "Legion Elite Trap",
+            "Legion Elite Wakizashi",
+            "Legion Elite Wand"
+          ]
+        }
+      ],
+      "st": [
+        {
+          "item": "Aegis Armor",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Amaterasu",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Autarch Amulet",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Blacklight Artifice",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Blade of the Assailant",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Blitz Sheath",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Bounty Hunter's Dagger",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Brutal Buckler",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Chief's War Horn",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Cloak of the Darkened Sun",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Cursed Spire Spell",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Demon Lord's Skull",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Helm of Exalted Might",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Henchman's Claymore",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Judge's Robe",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Mad Javelin",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Mayhem Medallion",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Mechanical Mace",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Nightmatter Circlet",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Oppressor's Staff",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Orb of Conquest",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Predator Bow",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Prism of Shattered Light",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Rage Claws",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Ring of Wrath",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Seal of the Battle God",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Siege Scepter",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Squadron Sheathing",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Tome of the Tarnished Gods",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Tyrant's Toxin",
+          "boss": "Inspector Stromwell (Expert)"
+        },
+        {
+          "item": "Tyrant's Wand",
+          "boss": "Inspector Stromwell (Expert)"
+        }
+      ]
     },
     "Stromwell's Rift I": {
       "bosses": [
@@ -2479,9 +2672,12 @@
           "boss": "Inspector Stromwell (Veteran)",
           "items": [
             "Hawkmaster Sigil",
+            "Legion Elite Bow",
             "Legion Elite Cloak",
+            "Legion Elite Dagger",
             "Legion Elite Drums",
             "Legion Elite Helm",
+            "Legion Elite Katana",
             "Legion Elite Leather Armor",
             "Legion Elite Mace",
             "Legion Elite Orb",
@@ -2497,10 +2693,13 @@
             "Legion Elite Sigil",
             "Legion Elite Skull",
             "Legion Elite Spell",
+            "Legion Elite Staff",
             "Legion Elite Star",
+            "Legion Elite Sword",
             "Legion Elite Tome",
             "Legion Elite Trap",
-            "Legion Elite Wakizashi"
+            "Legion Elite Wakizashi",
+            "Legion Elite Wand"
           ]
         }
       ],
@@ -2632,158 +2831,11 @@
         {
           "boss": "Inspector Stromwell (Expert)",
           "items": [
-            "Hawkmaster Sigil",
-            "Legion Elite Cloak",
-            "Legion Elite Drums",
-            "Legion Elite Helm",
-            "Legion Elite Leather Armor",
-            "Legion Elite Mace",
-            "Legion Elite Orb",
-            "Legion Elite Plate Armor",
-            "Legion Elite Poison",
-            "Legion Elite Prism",
-            "Legion Elite Quiver",
-            "Legion Elite Robe",
-            "Legion Elite Scepter",
-            "Legion Elite Seal",
-            "Legion Elite Sheath",
-            "Legion Elite Shield",
-            "Legion Elite Sigil",
-            "Legion Elite Skull",
-            "Legion Elite Spell",
-            "Legion Elite Star",
-            "Legion Elite Tome",
-            "Legion Elite Trap",
-            "Legion Elite Wakizashi"
+            "Hawkmaster Sigil"
           ]
         }
       ],
-      "st": [
-        {
-          "item": "Aegis Armor",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Amaterasu",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Autarch Amulet",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Blacklight Artifice",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Blade of the Assailant",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Blitz Sheath",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Bounty Hunter's Dagger",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Brutal Buckler",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Chief's War Horn",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Cloak of the Darkened Sun",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Cursed Spire Spell",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Demon Lord's Skull",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Helm of Exalted Might",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Henchman's Claymore",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Judge's Robe",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Mad Javelin",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Mayhem Medallion",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Mechanical Mace",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Nightmatter Circlet",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Oppressor's Staff",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Orb of Conquest",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Predator Bow",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Prism of Shattered Light",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Rage Claws",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Ring of Wrath",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Seal of the Battle God",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Siege Scepter",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Squadron Sheathing",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Tome of the Tarnished Gods",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Tyrant's Toxin",
-          "boss": "Inspector Stromwell (Expert)"
-        },
-        {
-          "item": "Tyrant's Wand",
-          "boss": "Inspector Stromwell (Expert)"
-        }
-      ]
+      "st": []
     },
     "Sulfurous Wetlands": {
       "bosses": [
@@ -2815,7 +2867,8 @@
           "items": [
             "Doku No Ken",
             "Mace of the Depths",
-            "Silken Sigil"
+            "Silken Sigil",
+            "Spider Silk Bow"
           ]
         },
         {
@@ -2829,12 +2882,15 @@
             "Doku No Ken",
             "Frostbite",
             "Mace of the Depths",
+            "Occult Bow",
             "Present Dispensing Wand",
             "Salju",
             "Silken Sigil",
             "Skull-splitter Sword",
+            "Spider Silk Bow",
             "Staff of Horrific Knowledge",
             "Staff of Yuletide Carols",
+            "Sweettreats Bow",
             "Wand of Ancient Terror"
           ]
         }
@@ -3313,120 +3369,7 @@
         }
       ]
     },
-    "White Snake Invasion I": {
-      "bosses": [
-        {
-          "boss": "Ghost Bride",
-          "items": [
-            "Amulet of Dispersion",
-            "Resurrected Warrior's Armor"
-          ]
-        },
-        {
-          "boss": "Grave Caretaker",
-          "items": [
-            "An Icicle",
-            "Bow of Eternal Frost",
-            "Bow of Nightmares",
-            "Corrupted Cleaver",
-            "Dagger of the Terrible Talon",
-            "Frostbite",
-            "Plague Poison",
-            "Present Dispensing Wand",
-            "Salju",
-            "Skull-splitter Sword",
-            "Soul's Guidance",
-            "Staff of Horrific Knowledge",
-            "Staff of Yuletide Carols",
-            "Wand of Ancient Terror"
-          ]
-        },
-        {
-          "boss": "Pumpkin King",
-          "items": [
-            "An Icicle",
-            "Bow of Eternal Frost",
-            "Bow of Nightmares",
-            "Corrupted Cleaver",
-            "Dagger of the Terrible Talon",
-            "Frostbite",
-            "Plague Poison",
-            "Present Dispensing Wand",
-            "Salju",
-            "Skull-splitter Sword",
-            "Soul's Guidance",
-            "Staff of Horrific Knowledge",
-            "Staff of Yuletide Carols",
-            "Wand of Ancient Terror"
-          ]
-        },
-        {
-          "boss": "Troll Matriarch",
-          "items": [
-            "Amulet of Dispersion",
-            "Resurrected Warrior's Armor"
-          ]
-        }
-      ],
-      "st": [
-        {
-          "item": "Etherite Dagger",
-          "boss": "Grave Caretaker"
-        },
-        {
-          "item": "Ghastly Drape",
-          "boss": "Pumpkin King"
-        },
-        {
-          "item": "Mantle of Skuld",
-          "boss": "Ghost Bride"
-        },
-        {
-          "item": "Spectral Ring of Horrors",
-          "boss": "Troll Matriarch"
-        }
-      ]
-    },
-    "White Snake Invasion II": {
-      "bosses": [
-        {
-          "boss": "Daichi the Fallen",
-          "items": [
-            "An Icicle",
-            "Bow of Eternal Frost",
-            "Bow of Nightmares",
-            "Corrupted Cleaver",
-            "Dagger of the Terrible Talon",
-            "Frostbite",
-            "Jade Storm",
-            "Kaiken",
-            "Orb of Aether",
-            "Present Dispensing Wand",
-            "Salju",
-            "Skull-splitter Sword",
-            "Staff of Horrific Knowledge",
-            "Staff of Yuletide Carols",
-            "Wand of Ancient Terror",
-            "Wand of the Fallen"
-          ]
-        }
-      ],
-      "st": [
-        {
-          "item": "Akuma's Tear",
-          "boss": "Daichi the Fallen"
-        },
-        {
-          "item": "Kamishimo",
-          "boss": "Daichi the Fallen"
-        },
-        {
-          "item": "Kazekiri",
-          "boss": "Daichi the Fallen"
-        }
-      ]
-    },
-    "White Snake Invasion III": {
+    "White Snake Invasion": {
       "bosses": [
         {
           "boss": "The White Snake",

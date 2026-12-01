@@ -118,11 +118,23 @@ EXCLUDED_PORTAL_SUBSTRINGS = (
     "queen bunny chamber",
 )
 
+# Exact lowercased portal names to skip (lower tiers of merged multi-tier dungeons)
+EXCLUDED_PORTAL_EXACT: set[str] = {
+    "stromwell's rift i",
+    "stromwell's rift ii",
+    "white snake invasion i",
+    "white snake invasion ii",
+}
+
 # Normalize RealmEye portal names to match GameDataService PortalMetadata.DungeonName
 PORTAL_ALIASES: dict[str, str] = {
     "Ice Cave": "Ice Citadel",
     "Santa's Workshop": "Santa Workshop",
+    "Stromwell's Rift III": "Stromwell's Rift",
+    "White Snake Invasion III": "White Snake Invasion",
 }
+
+FORGE_ONLY_SECTION = "Item Forge (Craft-Only)"
 
 # Explicit item overrides (checked before RealmEye heuristics so sets/event drops never misclassify)
 # item_base_name -> (dungeon, boss, is_st)
@@ -132,23 +144,58 @@ EXPLICIT_ITEM_OVERRIDES: dict[str, tuple[str, str, bool]] = {
     "Angel's Fanfare": ("Oryx's Sanctuary", "Legion Colonel", True),
     "Wings of Sanctity": ("Oryx's Sanctuary", "Legion Missionary", True),
     "Heavenly Halo": ("Oryx's Sanctuary", "Legion Commissioner", True),
-    # Alien Cores & Neo Alien Cores + craftable Reactors
+    # Droppable Alien Cores & Neo Alien Cores (assigned to their respective Alien / Neo Alien dungeons)
     "Alien Core: Corrosion": ("Forax", "Acidus", True),
     "Alien Core: Warp": ("Katalund", "Golden Sphinx", True),
     "Alien Core: Power": ("Malogia", "Suesogian", True),
     "Alien Core: Dark Matter": ("Untaris", "Tarul", True),
-    "Locked Reactor": ("Forax", "Alien Forge", True),
-    "Loaded Core": ("Malogia", "Alien Forge", True),
-    "Entropy Reactor": ("Malogia", "Alien Forge", True),
     "Neo Alien Core: Corrosion": ("Neo Forax", "Acidus, Natural Disaster", True),
     "Neo Alien Core: Warp": ("Neo Katalund", "Golden Sphinx Mk II", True),
     "Neo Alien Core: Power": ("Neo Malogia", "King Suesogian I", True),
     "Neo Alien Core: Dark Matter": ("Neo Untaris", "Tarul, Eyes of the Cosmos", True),
-    "Neo Loaded Core": ("Neo Malogia", "Neo Alien Forge", True),
-    "Neo Entropy Reactor": ("Neo Malogia", "Neo Alien Forge", True),
-    "Neo Reality Reactor": ("Neo Malogia", "Neo Alien Forge", True),
-    # White Snake Invasion III
-    "Eden's Embrace": ("White Snake Invasion III", "The White Snake", False),
+    # White Snake Invasion (merged I / II / III -> drops from III)
+    "Eden's Embrace": ("White Snake Invasion", "The White Snake", False),
+    # === Item Forge (Craft-Only Exclusives — cannot drop directly as items) ===
+    # Moonlight Village (Concentrated Soul Fire)
+    "Vigor": (FORGE_ONLY_SECTION, "Moonlight (Soul Fire)", False),
+    "Fortitude": (FORGE_ONLY_SECTION, "Moonlight (Soul Fire)", False),
+    "Mischief": (FORGE_ONLY_SECTION, "Moonlight (Soul Fire)", False),
+    # Spectral Penitentiary (Vial of Soul Extract)
+    "Boundless Vessel": (FORGE_ONLY_SECTION, "Spectral (Soul Extract)", False),
+    "Amulet of Restoration": (FORGE_ONLY_SECTION, "Spectral (Soul Extract)", False),
+    "Pandemic Poison": (FORGE_ONLY_SECTION, "Spectral (Soul Extract)", False),
+    "Deliverance": (FORGE_ONLY_SECTION, "Spectral (Soul Extract)", False),
+    # Kogbold Steamworks (Kogbold Enhancement Core)
+    "Atavistic Soul Sabre": (FORGE_ONLY_SECTION, "Kogbold (Enhancement Core)", False),
+    "Clockwork Repeater": (FORGE_ONLY_SECTION, "Kogbold (Enhancement Core)", False),
+    "Mechanical Kogbold Limb": (FORGE_ONLY_SECTION, "Kogbold (Enhancement Core)", False),
+    "Socket Blade": (FORGE_ONLY_SECTION, "Kogbold (Enhancement Core)", False),
+    # Heirlooms (Memories 3-UT Forge Recipes)
+    "Stoneborn Husk": (FORGE_ONLY_SECTION, "Heirlooms (Memories)", False),
+    "Teratoma": (FORGE_ONLY_SECTION, "Heirlooms (Memories)", False),
+    # Alien & Neo Alien Forge (Reactors + Neo Upgraded Weapons & Armors)
+    "Locked Reactor": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Loaded Core": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Entropy Reactor": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Loaded Core": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Entropy Reactor": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Reality Reactor": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Acidic Slasher": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Corrosion Cutter": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Foramite Staff": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Blazon Bow": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Gaseous Glaive": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Warlord Wand": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Comet of Calamity": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Fire Blade": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Sun's Judgement": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Dueling Daggers": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Moonbeam Blade": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Snowblind Wand": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Laser Rifle": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Fitted Protective Matrix": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Heavy Protective Matrix": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
+    "Neo Magic Protective Matrix": (FORGE_ONLY_SECTION, "Alien & Neo Alien Forge", False),
 }
 
 # Normalize RealmEye enemy display names to exact GameDataService.ResolveEnemyByName names for sprites
@@ -198,15 +245,12 @@ BOSS_NAME_ALIASES: dict[str, str] = {
 MOONLIGHT_BOSS_OVERRIDES: dict[str, str] = {
     "Taiko Drums": "Dancer Miko",
     "Flowering Kimono": "Dancer Miko",
-    "Mischief": "Dancer Miko",
     "Makakoyumi": "Sage Genji",
     "+Makakoyumi": "Sage Genji",
     "Sage's Wakibiki": "Sage Genji",
-    "Vigor": "Sage Genji",
     "Tezutsu Hanabi": "Drummer Kaguya",
     "+Tezutsu Hanabi": "Drummer Kaguya",
     "Ethereal Happi": "Drummer Kaguya",
-    "Fortitude": "Drummer Kaguya",
     "Kagenohikari": "Kitsune Umi",
     "+Kagenohikari": "Kitsune Umi",
     "Elegant Parasol": "Kitsune Umi",
@@ -325,6 +369,13 @@ BOSS_ORDER: dict[str, list[str]] = {
     "Deadwater Docks": ["Calamity Crab", "Jon Bilgewater the Pirate King"],
     "The Nest": ["The Beekeeper", "Killer Bee Queen"],
     "Kogbold Steamworks": ["Kogbold Flying Machine", "Factory Control Core", "Dungeon Minions"],
+    FORGE_ONLY_SECTION: [
+        "Moonlight (Soul Fire)",
+        "Spectral (Soul Extract)",
+        "Kogbold (Enhancement Core)",
+        "Heirlooms (Memories)",
+        "Alien & Neo Alien Forge",
+    ],
 }
 
 # Ignore global/temporary chests & universal event bosses so they don't hijack dungeon items
@@ -362,7 +413,7 @@ def find_resources_assets() -> Path | None:
 
 
 def find_item_catalog() -> Path | None:
-    for ver in ("item_catalog_v9.json", "item_catalog_v8.json"):
+    for ver in ("item_catalog_v11.json", "item_catalog_v10.json", "item_catalog_v9.json", "item_catalog_v8.json"):
         candidates = [
             Path.home() / "Library/Application Support/RotmgTracker" / ver,
             Path(os.environ.get("APPDATA", "")) / "RotmgTracker" / ver,
@@ -385,8 +436,10 @@ def to_slug(name: str) -> str:
 
 
 def normalize_portal(raw_name: str) -> str | None:
-    clean = raw_name.split("#")[0].strip()
+    clean = raw_name.split("#")[0].strip().replace("’", "'")
     low = clean.lower()
+    if low in EXCLUDED_PORTAL_EXACT:
+        return None
     if any(sub in low for sub in EXCLUDED_PORTAL_SUBSTRINGS):
         return None
     return PORTAL_ALIASES.get(clean, clean)
@@ -581,7 +634,7 @@ def main() -> int:
 
         if bname in EXPLICIT_ITEM_OVERRIDES:
             ov_d, ov_b, ov_st = EXPLICIT_ITEM_OVERRIDES[bname]
-            if ov_st or is_st:
+            if ov_st or (is_st and ov_d != FORGE_ONLY_SECTION):
                 st_map[ov_d][bname] = ov_b
                 if set_name and set_name not in resolved_st_set_dungeon:
                     resolved_st_set_dungeon[set_name] = (ov_d, ov_b)
@@ -734,6 +787,13 @@ def main() -> int:
         ok = resolve_item(low, bname, is_st, set_name)
         if not ok and is_st and set_name:
             unresolved_st_items.append((bname, set_name))
+
+    # Ensure all explicit overrides are always present even if local catalog is older than Windows S32
+    for ov_item, (ov_d, ov_b, ov_st) in EXPLICIT_ITEM_OVERRIDES.items():
+        if ov_st:
+            st_map[ov_d].setdefault(ov_item, ov_b)
+        else:
+            ut_map[ov_d][ov_b].add(ov_item)
 
     # Second pass: any ST piece whose sibling pieces in the same ST set resolved to a dungeon inherits it
     for bname, set_name in unresolved_st_items:

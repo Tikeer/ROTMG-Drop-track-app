@@ -25,7 +25,8 @@ public sealed record TrophyHallDungeonRow(
     int Completions,
     List<TrophyHallBossGroup> BossGroups,
     List<TrophyHallItem> StItems,
-    List<TrophyHallItem> Items)
+    List<TrophyHallItem> Items,
+    string SubLabel = "")
 {
     public int OwnedCount => Items.Count(i => i.OwnedCount > 0);
     public int TotalCount => Items.Count;
@@ -33,14 +34,27 @@ public sealed record TrophyHallDungeonRow(
 }
 
 /// <summary>
-/// Maps collectible items to their source (Dungeon, Boss) or Dungeon ST section using bundled Data/item_sources.json (v3),
+/// Maps collectible items to their source (Dungeon, Boss) or Dungeon ST section using bundled Data/item_sources.json (v4),
 /// optional user override in AppData/RotmgTracker/item_sources.json, and runtime LootHistory overlay (D5).
 /// Shiny variants automatically inherit their base item's source(s).
 /// </summary>
 public sealed class ItemSourceService
 {
+    public const string ForgeOnlyDungeon = "Item Forge (Craft-Only)";
     private const string UncategorizedDungeon = "Other / Uncategorized";
     private const string RealmDungeonName = "Realm of the Mad God";
+
+    // Merged multi-tier dungeons: canonical name -> (indented sublabel, all variant names for runs & portal fallback)
+    private static readonly Dictionary<string, (string SubLabel, string[] Variants)> MergedTierDungeons =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Stromwell's Rift"] = (
+                "Stromwell's Rift I • II • III",
+                ["Stromwell's Rift", "Stromwell's Rift III", "Stromwell's Rift II", "Stromwell's Rift I"]),
+            ["White Snake Invasion"] = (
+                "White Snake Invasion I • II • III",
+                ["White Snake Invasion", "White Snake Invasion III", "White Snake Invasion II", "White Snake Invasion I"])
+        };
 
     private static readonly HashSet<string> IgnoredOverlayDungeons = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -346,7 +360,8 @@ public sealed class ItemSourceService
                 return;
 
             var counts = agg != null ? (int[])agg.RarityCounts.Clone() : new int[5];
-            bool putInSt = isSt || meta.Quality == DropType.ST;
+            bool putInSt = !dungeon.Equals(ForgeOnlyDungeon, StringComparison.OrdinalIgnoreCase)
+                           && (isSt || meta.Quality == DropType.ST);
             string displayBoss = !string.IsNullOrWhiteSpace(boss) && !boss.Equals("ST Sets", StringComparison.OrdinalIgnoreCase)
                 ? boss
                 : (string.IsNullOrWhiteSpace(meta.SetName) ? "ST Item" : meta.SetName);
@@ -449,21 +464,52 @@ public sealed class ItemSourceService
             foreach (var bg in orderedBosses) allItems.AddRange(bg.Items);
             allItems.AddRange(stItems);
 
-            var portal = gameData.ResolvePortalByDungeonName(dungeon);
-            double graves = dungeon.Equals(UncategorizedDungeon, StringComparison.OrdinalIgnoreCase)
-                ? 0.0
-                : dungeon.Equals(RealmDungeonName, StringComparison.OrdinalIgnoreCase)
-                    ? 6.0
-                    : portal?.GraveDifficulty ?? 0.0;
+            PortalMetadata? portal = gameData.ResolvePortalByDungeonName(dungeon);
+            string subLabel = string.Empty;
+            int completions = compByDungeon.GetValueOrDefault(dungeon);
+
+            if (MergedTierDungeons.TryGetValue(dungeon, out var mergedInfo))
+            {
+                subLabel = mergedInfo.SubLabel;
+                completions = mergedInfo.Variants.Sum(v => compByDungeon.GetValueOrDefault(v));
+                if (portal == null)
+                {
+                    foreach (var variant in mergedInfo.Variants)
+                    {
+                        portal = gameData.ResolvePortalByDungeonName(variant);
+                        if (portal != null) break;
+                    }
+                }
+            }
+
+            double graves;
+            if (dungeon.Equals(UncategorizedDungeon, StringComparison.OrdinalIgnoreCase) ||
+                dungeon.Equals(ForgeOnlyDungeon, StringComparison.OrdinalIgnoreCase))
+            {
+                graves = 0.0;
+            }
+            else if (dungeon.Equals(RealmDungeonName, StringComparison.OrdinalIgnoreCase))
+            {
+                graves = 6.0;
+            }
+            else if (portal != null && portal.GraveDifficulty > 0)
+            {
+                graves = portal.GraveDifficulty;
+            }
+            else
+            {
+                graves = gameData.ResolveKnownGraveFallback(dungeon);
+            }
 
             rows.Add(new TrophyHallDungeonRow(
                 DungeonName: dungeon,
                 PortalObjectType: portal?.ObjectType ?? 0,
                 Graves: graves,
-                Completions: compByDungeon.GetValueOrDefault(dungeon),
+                Completions: completions,
                 BossGroups: orderedBosses,
                 StItems: stItems,
-                Items: allItems));
+                Items: allItems,
+                SubLabel: subLabel));
         }
 
         return rows;

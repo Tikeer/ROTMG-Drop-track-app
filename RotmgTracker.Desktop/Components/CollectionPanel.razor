@@ -219,7 +219,13 @@
                                 <span class="game-sprite" style="@row.PortalStyle"></span>
                             </span>
                         }
-                        <span class="trophy-dungeon-name" title="@row.DungeonName">@row.DungeonName</span>
+                        <div class="trophy-dungeon-name-col">
+                            <span class="trophy-dungeon-name" title="@row.DungeonName">@row.DungeonName</span>
+                            @if (!string.IsNullOrEmpty(row.SubLabel))
+                            {
+                                <span class="trophy-dungeon-sub" title="@row.SubLabel">↳ @row.SubLabel</span>
+                            }
+                        </div>
                     </div>
 
                     <div class="th-col-graves">
@@ -342,6 +348,66 @@
                 </div>
             }
         </div>
+
+        @if (_forgeRow != null)
+        {
+            <div class="forge-hall-card" @onmouseleave="HideRichTooltip">
+                <div class="forge-hall-header">
+                    <div class="inline-meta-item" style="gap: 10px;">
+                        <span class="forge-hall-icon"><UiIcon Name="forge" Size="16" /></span>
+                        <div style="display: flex; flex-direction: column; gap: 1px;">
+                            <strong class="forge-hall-title">Item Forge — Craft-Only Exclusives</strong>
+                            <span class="forge-hall-sub">Upgraded &amp; combined items that cannot drop directly (Soul Fire, Soul Extract, Enhancement Core, Heirlooms, Alien &amp; Neo Forge)</span>
+                        </div>
+                    </div>
+                    <div class="forge-hall-stats">
+                        <span class="badge-nossnl badge-readonly">
+                            @_forgeRow.OwnedCount / @_forgeRow.TotalCount (@_forgeRow.PercentText)
+                        </span>
+                    </div>
+                </div>
+
+                <div class="trophy-boss-stack" style="margin-top: 10px;">
+                    @foreach (var bg in _forgeRow.BossGroups)
+                    {
+                        <div class="trophy-boss-line">
+                            <div class="trophy-boss-badge forge-group-badge" title="@bg.BossName">
+                                <span class="trophy-boss-name">@bg.BossName</span>
+                            </div>
+
+                            <div class="trophy-boss-items">
+                                @foreach (var tile in bg.Tiles)
+                                {
+                                    <div class="@tile.CssClass"
+                                         @onmouseenter="e => ShowRichTooltip(tile, e)"
+                                         @onmouseleave="HideRichTooltip"
+                                         @oncontextmenu="e => OpenTileContextMenu(tile, e)"
+                                         @oncontextmenu:preventDefault="true"
+                                         @oncontextmenu:stopPropagation="true">
+                                        @if (!string.IsNullOrEmpty(tile.SpriteStyle))
+                                        {
+                                            <span class="game-sprite" style="@tile.SpriteStyle"></span>
+                                        }
+                                        @if (tile.IsShiny && !string.IsNullOrEmpty(_shinyOverlayStyle))
+                                        {
+                                            <span class="trophy-shiny-mark"><span class="game-sprite" style="@_shinyOverlayStyle"></span></span>
+                                        }
+                                        @if (!string.IsNullOrEmpty(tile.RarityOverlayStyle))
+                                        {
+                                            <span class="trophy-rarity-mark"><span class="game-sprite" style="@tile.RarityOverlayStyle"></span></span>
+                                        }
+                                        @if (tile.CountTag != null)
+                                        {
+                                            <span class="trophy-count-tag">@tile.CountTag</span>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
 
         @if (_uncategorizedRow != null)
         {
@@ -591,6 +657,7 @@ else
 
     private sealed record RenderedRow(
         string DungeonName,
+        string SubLabel,
         string PortalStyle,
         double Graves,
         string GravesText,
@@ -663,6 +730,7 @@ else
     private TieredSectionView? _tieredSection;
 
     private List<RenderedRow> _renderedRows = new();
+    private RenderedRow? _forgeRow;
     private TrophyHallDungeonRow? _uncategorizedRow;
     private List<List<RenderedTile>> _uncatChunks = new();
     private List<List<RenderedTile>> _flatChunks = new();
@@ -816,8 +884,12 @@ else
                 ? ChunkList(_uncategorizedRow.Items.Select(e => BuildTile(e.Meta, e.OwnedCount, e.BestRarity, e.BestScore, e.RarityCounts, e.BossName, e.DungeonName, "", 30)).ToList(), 16)
                 : new();
 
+            var rawForgeRow = rawRows.FirstOrDefault(r => r.DungeonName.Equals(ItemSourceService.ForgeOnlyDungeon, StringComparison.OrdinalIgnoreCase));
+
             var mapped = rawRows
-                .Where(r => !r.DungeonName.Equals("Other / Uncategorized", StringComparison.OrdinalIgnoreCase))
+                .Where(r =>
+                    !r.DungeonName.Equals("Other / Uncategorized", StringComparison.OrdinalIgnoreCase) &&
+                    !r.DungeonName.Equals(ItemSourceService.ForgeOnlyDungeon, StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
             var sorted = SortMode switch
@@ -828,13 +900,14 @@ else
                 _ => mapped.OrderByDescending(r => r.Graves).ThenByDescending(r => r.OwnedCount).ThenBy(r => r.DungeonName).ToList()
             };
 
-            // Keep Alien + Neo Alien dungeons grouped together in one contiguous cluster regardless of active sort
-            sorted = GroupAlienDungeonsTogether(sorted);
+            // Group regular Aliens together at their sorted position (e.g. 5 graves) and Neo Aliens together at theirs (e.g. 8 graves)
+            sorted = GroupDungeonCluster(sorted, RegularAlienNames);
+            sorted = GroupDungeonCluster(sorted, NeoAlienNames);
 
             _renderedRows = new List<RenderedRow>(sorted.Count);
             var distinctShownIds = new HashSet<int>();
 
-            foreach (var r in sorted)
+            RenderedRow RenderDungeonRow(TrophyHallDungeonRow r)
             {
                 string portalStyle = Sprites.TryGetPortalSprite(r.DungeonName, r.PortalObjectType, out var pRect)
                     ? Sprites.BuildSpriteCss(pRect, 28)
@@ -868,8 +941,9 @@ else
                 }
 
                 double pct = r.CompletionPercent;
-                _renderedRows.Add(new RenderedRow(
+                return new RenderedRow(
                     DungeonName: r.DungeonName,
+                    SubLabel: r.SubLabel,
                     PortalStyle: portalStyle,
                     Graves: r.Graves,
                     GravesText: r.Graves > 0 ? r.Graves.ToString("0.#") : "—",
@@ -881,8 +955,13 @@ else
                     BarWidth: $"{pct.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}%",
                     IsComplete: r.OwnedCount == r.TotalCount && r.TotalCount > 0,
                     BossGroups: renderedBossGroups,
-                    StTiles: stTiles));
+                    StTiles: stTiles);
             }
+
+            foreach (var r in sorted)
+                _renderedRows.Add(RenderDungeonRow(r));
+
+            _forgeRow = rawForgeRow != null ? RenderDungeonRow(rawForgeRow) : null;
 
             if (_uncategorizedRow != null)
             {
@@ -906,6 +985,7 @@ else
         {
             var baseFilteredItems = GetFilteredCollectionItems(allKnown, loot, applySearch: true).ToList();
             _renderedRows = new();
+            _forgeRow = null;
             _tieredSection = null;
             _uncategorizedRow = null;
             _uncatChunks = new();
@@ -1155,48 +1235,50 @@ else
         _ => "graves-low"
     };
 
-    private static readonly string[] AlienOrderedNames =
+    private static readonly string[] RegularAlienNames =
     [
-        "Forax", "Neo Forax",
-        "Katalund", "Neo Katalund",
-        "Malogia", "Neo Malogia",
-        "Untaris", "Neo Untaris"
+        "Forax", "Katalund", "Malogia", "Untaris"
     ];
 
-    private static List<TrophyHallDungeonRow> GroupAlienDungeonsTogether(List<TrophyHallDungeonRow> sorted)
-    {
-        var alienSet = new HashSet<string>(AlienOrderedNames, StringComparer.OrdinalIgnoreCase);
-        int firstAlienIdx = sorted.FindIndex(r => alienSet.Contains(r.DungeonName));
-        if (firstAlienIdx < 0) return sorted;
+    private static readonly string[] NeoAlienNames =
+    [
+        "Neo Forax", "Neo Katalund", "Neo Malogia", "Neo Untaris"
+    ];
 
-        var alienByName = sorted
-            .Where(r => alienSet.Contains(r.DungeonName))
+    private static List<TrophyHallDungeonRow> GroupDungeonCluster(List<TrophyHallDungeonRow> sorted, string[] orderedClusterNames)
+    {
+        var clusterSet = new HashSet<string>(orderedClusterNames, StringComparer.OrdinalIgnoreCase);
+        int firstIdx = sorted.FindIndex(r => clusterSet.Contains(r.DungeonName));
+        if (firstIdx < 0) return sorted;
+
+        var byName = sorted
+            .Where(r => clusterSet.Contains(r.DungeonName))
             .ToDictionary(r => r.DungeonName, r => r, StringComparer.OrdinalIgnoreCase);
 
-        if (alienByName.Count <= 1) return sorted;
+        if (byName.Count <= 1) return sorted;
 
-        var alienCluster = new List<TrophyHallDungeonRow>(alienByName.Count);
-        foreach (var name in AlienOrderedNames)
+        var cluster = new List<TrophyHallDungeonRow>(byName.Count);
+        foreach (var name in orderedClusterNames)
         {
-            if (alienByName.TryGetValue(name, out var row))
-                alienCluster.Add(row);
+            if (byName.TryGetValue(name, out var row))
+                cluster.Add(row);
         }
 
         var result = new List<TrophyHallDungeonRow>(sorted.Count);
         bool inserted = false;
         for (int i = 0; i < sorted.Count; i++)
         {
-            if (i == firstAlienIdx && !inserted)
+            if (i == firstIdx && !inserted)
             {
-                result.AddRange(alienCluster);
+                result.AddRange(cluster);
                 inserted = true;
             }
-            if (!alienSet.Contains(sorted[i].DungeonName))
+            if (!clusterSet.Contains(sorted[i].DungeonName))
                 result.Add(sorted[i]);
         }
 
         if (!inserted)
-            result.AddRange(alienCluster);
+            result.AddRange(cluster);
 
         return result;
     }

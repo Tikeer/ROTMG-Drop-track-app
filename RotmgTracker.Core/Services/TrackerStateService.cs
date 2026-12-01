@@ -380,7 +380,7 @@ public partial class TrackerStateService
         return DefaultSeasonTag;
     }
 
-    // Zmienia aktualny sezon (używany przez nowo tworzone postacie); istniejące postacie zachowują swój tag
+    // Zmienia aktualny sezon — aktualizuje żywe postacie sezonowe (w grze zawsze należy do bieżącego sezonu) oraz przyszłe dropy/postacie
     public bool SetCurrentSeason(string tag)
     {
         tag = (tag ?? string.Empty).Trim().ToUpperInvariant();
@@ -388,8 +388,19 @@ public partial class TrackerStateService
 
         lock (_stateLock)
         {
-            if (CurrentSeasonTag == tag) return true;
+            bool changed = CurrentSeasonTag != tag;
             CurrentSeasonTag = tag;
+
+            foreach (var ch in Data.ActiveCharacters)
+            {
+                if (ch.IsSeasonal && !string.Equals(ch.SeasonTag, tag, StringComparison.OrdinalIgnoreCase))
+                {
+                    ch.SeasonTag = tag;
+                    changed = true;
+                }
+            }
+
+            if (!changed) return true;
         }
 
         SaveAsync();
@@ -1015,6 +1026,13 @@ public partial class TrackerStateService
             if (detectedSeasonal.HasValue && existing.IsSeasonal != detectedSeasonal.Value)
             {
                 existing.IsSeasonal = detectedSeasonal.Value;
+                changed = true;
+            }
+
+            // Żywa postać sezonowa zawsze należy do aktualnego sezonu ustawionego w aplikacji
+            if (existing.IsSeasonal && !string.Equals(existing.SeasonTag, CurrentSeasonTag, StringComparison.OrdinalIgnoreCase))
+            {
+                existing.SeasonTag = CurrentSeasonTag;
                 changed = true;
             }
 

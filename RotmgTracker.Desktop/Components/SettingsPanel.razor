@@ -55,14 +55,14 @@ else
         <div class="settings-row">
             <div class="settings-row-info">
                 <div class="settings-row-label">Current Season</div>
-                <div class="settings-row-desc">Applied automatically to newly created seasonal characters. Existing characters keep their original season tag.</div>
+                <div class="settings-row-desc">Active RotMG season. Updates live seasonal characters and tags new drops/runs (non-seasonal &amp; graveyard keep their original tag).</div>
             </div>
             <DarkSelect Value="@State.CurrentSeasonTag"
                         ValueChanged="OnSeasonValueChanged"
                         Options="@SeasonOptions()"
                         MinWidth="104px"
                         AlignRight="true"
-                        Title="Default season for new characters" />
+                        Title="Active RotMG season" />
         </div>
 
         <div class="settings-row">

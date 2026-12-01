@@ -4428,3 +4428,76 @@ input, select { user-select: text; }
 .theme-light .season-date-field input[type="date"] {
     color-scheme: light;
 }
+
+/* Merged multi-tier dungeon sublabel & Item Forge Craft-Only section */
+.trophy-dungeon-name-col {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.trophy-dungeon-sub {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding-left: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.forge-hall-card {
+    margin-top: 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-left: 3px solid var(--accent-gold);
+    border-radius: 12px;
+    padding: 14px 16px;
+}
+
+.forge-hall-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.forge-hall-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: var(--accent-gold);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.forge-hall-title {
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.forge-hall-sub {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+}
+
+.forge-group-badge {
+    min-width: 190px;
+    border-color: rgba(245, 158, 11, 0.25);
+}
+
+.theme-light .forge-hall-card {
+    background: #ffffff;
+    border-color: #e2e8f0;
+    border-left-color: #d97706;
+}
+

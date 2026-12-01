@@ -424,6 +424,24 @@ public class GameDataService
         return _portalsByName.GetValueOrDefault(normalized);
     }
 
+    public double ResolveKnownGraveFallback(string dungeonName)
+    {
+        if (string.IsNullOrWhiteSpace(dungeonName)) return 0;
+        string normalized = dungeonName.Trim().Replace('’', '\'').ToLowerInvariant();
+        return normalized switch
+        {
+            "wine cellar" => 6.0,
+            "oryx's chamber" => 4.5,
+            "oryx's castle" => 4.5,
+            "oryx's sanctuary" => 9.5,
+            "forax" or "katalund" or "malogia" or "untaris" => 5.0,
+            "neo forax" or "neo katalund" or "neo malogia" or "neo untaris" => 8.0,
+            "stromwell's rift" or "stromwell's rift iii" => 8.5,
+            "white snake invasion" or "white snake invasion iii" => 7.5,
+            _ => 0
+        };
+    }
+
     public double ResolveDungeonGraveDifficulty(string dungeonName, double mapInfoDifficulty = 0)
     {
         if (!string.IsNullOrWhiteSpace(dungeonName))
@@ -434,15 +452,8 @@ public class GameDataService
                 return Math.Max(portal.GraveDifficulty, mapInfoDifficulty);
             }
 
-            // Portale Oryxa mają w XML DungeonDifficulty=0 mimo rzeczywistych graves z MapInfo
-            double knownFallback = normalized.ToLowerInvariant() switch
-            {
-                "wine cellar" => 6.0,
-                "oryx's chamber" => 4.5,
-                "oryx's castle" => 4.5,
-                "oryx's sanctuary" => 9.5,
-                _ => 0
-            };
+            // Portale Oryxa i część portali eventowych/Alien mają w XML DungeonDifficulty=0 mimo rzeczywistych graves z MapInfo
+            double knownFallback = ResolveKnownGraveFallback(normalized);
             if (knownFallback > 0)
                 return Math.Max(knownFallback, mapInfoDifficulty);
         }
