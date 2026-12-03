@@ -4501,3 +4501,142 @@ input, select { user-select: text; }
     border-left-color: #d97706;
 }
 
+/* Realm Score % pill (shown in top location bar & Live Feed only while inside a Realm) */
+.realm-score-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    color: var(--accent-white);
+    margin-left: 4px;
+}
+
+.realm-score-pill.is-high {
+    background: rgba(245, 158, 11, 0.15);
+    border-color: rgba(245, 158, 11, 0.5);
+    color: var(--accent-gold);
+}
+
+.realm-score-pill.is-closing {
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(239, 68, 68, 0.55);
+    color: #f87171;
+}
+
+/* Live Feed Session Event Tiles (Entered Dungeon / Realm / Boss Defeated / Completed) */
+.feed-event-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 12px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid var(--border-subtle);
+    border-left: 3px solid var(--border-hover);
+    font-size: 0.8rem;
+}
+
+.feed-event-card.ev-dungeon {
+    border-left-color: var(--accent-white);
+    background: rgba(56, 189, 248, 0.05);
+}
+
+.feed-event-card.ev-realm {
+    border-left-color: #22d3ee;
+    background: rgba(34, 211, 238, 0.05);
+}
+
+.feed-event-card.ev-complete {
+    border-left-color: var(--accent-green);
+    background: rgba(34, 197, 94, 0.06);
+}
+
+.feed-event-card.ev-boss {
+    border-left-color: var(--accent-gold);
+    background: rgba(245, 158, 11, 0.06);
+}
+
+.feed-event-card.ev-death {
+    border-left-color: var(--accent-danger);
+    background: rgba(239, 68, 68, 0.08);
+}
+
+.feed-event-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+
+.feed-event-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+}
+
+.feed-event-tag {
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--bg-main);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.feed-event-card.ev-dungeon .feed-event-tag { color: var(--accent-white); border-color: rgba(56, 189, 248, 0.35); }
+.feed-event-card.ev-realm .feed-event-tag { color: #22d3ee; border-color: rgba(34, 211, 238, 0.35); }
+.feed-event-card.ev-complete .feed-event-tag { color: var(--accent-green); border-color: rgba(34, 197, 94, 0.35); }
+.feed-event-card.ev-boss .feed-event-tag { color: var(--accent-gold); border-color: rgba(245, 158, 11, 0.35); }
+.feed-event-card.ev-death .feed-event-tag { color: #f87171; border-color: rgba(239, 68, 68, 0.4); }
+
+.feed-event-title {
+    color: var(--text-primary);
+    font-weight: 700;
+}
+
+.feed-event-sub {
+    color: var(--text-muted);
+    font-size: 0.76rem;
+}
+
+.feed-event-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.feed-event-time {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.theme-light .feed-event-card {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+}
+
+.theme-light .feed-event-card.ev-realm .feed-event-tag {
+    color: #0284c7;
+    border-color: #7dd3fc;
+}
+
+.theme-light .realm-score-pill.is-closing {
+    color: #dc2626;
+}
+
+

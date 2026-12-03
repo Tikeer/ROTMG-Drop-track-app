@@ -93,9 +93,22 @@ else
                     <span class="status-rec" title="@Sniffer.Capture.FilePath">REC</span>
                 }
 
-                <span class="status-pill inline-meta-item" title="Current in-game location">
+                <span class="status-pill inline-meta-item" title="@(State.IsInRealm && State.RealmScorePercent.HasValue ? $"Realm Score: {State.RealmScoreCurrent:N0} / {State.RealmScoreMax:N0}" : "Current in-game location")">
                     <GameSprite PortalObjectType="State.CurrentDungeonPortalType" DungeonName="@State.CurrentDungeonName" Size="16" />
-                    <span>@State.CurrentDungeonName@(State.CurrentDungeonGraves > 0 ? $" ({State.CurrentDungeonGraves:0.#}/10)" : "")</span>
+                    @if (State.IsInRealm)
+                    {
+                        <span>@(string.IsNullOrEmpty(State.CurrentRealmName) ? State.CurrentDungeonName : $"Realm — {State.CurrentRealmName}")</span>
+                        @if (State.RealmScorePercent.HasValue)
+                        {
+                            double pct = State.RealmScorePercent.Value;
+                            string scoreClass = pct >= 90 ? "is-closing" : pct >= 75 ? "is-high" : "";
+                            <span class="realm-score-pill @scoreClass">@pct.ToString("0.0")%</span>
+                        }
+                    }
+                    else
+                    {
+                        <span>@State.CurrentDungeonName@(State.CurrentDungeonGraves > 0 ? $" ({State.CurrentDungeonGraves:0.#}/10)" : "")</span>
+                    }
                 </span>
             </div>
 

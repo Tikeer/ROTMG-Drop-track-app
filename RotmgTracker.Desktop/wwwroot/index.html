@@ -28,6 +28,93 @@
         e.preventDefault();
     });
 
+    // MacBook trackpad / mouseless accessibility for custom context menus:
+    // 1. Standard two-finger click (native contextmenu)
+    // 2. Control + Click or Option/Alt + Click -> dispatches synthetic contextmenu
+    // 3. Single-finger long-press (~480ms without dragging) on non-button/non-input elements
+    (function () {
+        let lpTimer = null;
+        let lpStartX = 0;
+        let lpStartY = 0;
+        let lpTarget = null;
+        let suppressNextClick = false;
+
+        function cancelLongPress() {
+            if (lpTimer !== null) {
+                clearTimeout(lpTimer);
+                lpTimer = null;
+            }
+            lpTarget = null;
+        }
+
+        function fireSyntheticContextMenu(target, x, y) {
+            if (!target) return;
+            const evt = new MouseEvent('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+                view: window,
+                clientX: x,
+                clientY: y,
+                button: 2,
+                buttons: 2
+            });
+            target.dispatchEvent(evt);
+        }
+
+        document.addEventListener('mousedown', function (e) {
+            cancelLongPress();
+
+            const el = e.target;
+            if (!el || el.closest('.ctx-menu') || el.closest('.ctx-backdrop')) return;
+            if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable) return;
+
+            // Control+Click or Option/Alt+Click on trackpad opens custom context menu immediately
+            if (e.button === 0 && (e.ctrlKey || e.altKey)) {
+                e.preventDefault();
+                e.stopPropagation();
+                suppressNextClick = true;
+                fireSyntheticContextMenu(el, e.clientX, e.clientY);
+                return;
+            }
+
+            // Single-finger long-press (480ms) on cards/tiles (skip buttons & draggable stat pills)
+            if (e.button === 0 && !el.closest('button') && !el.closest('.char-stat-draggable')) {
+                lpStartX = e.clientX;
+                lpStartY = e.clientY;
+                lpTarget = el;
+                lpTimer = setTimeout(function () {
+                    const t = lpTarget;
+                    const x = lpStartX;
+                    const y = lpStartY;
+                    cancelLongPress();
+                    if (t) {
+                        suppressNextClick = true;
+                        fireSyntheticContextMenu(t, x, y);
+                    }
+                }, 480);
+            }
+        }, true);
+
+        document.addEventListener('mousemove', function (e) {
+            if (lpTimer === null) return;
+            if (Math.abs(e.clientX - lpStartX) > 6 || Math.abs(e.clientY - lpStartY) > 6) {
+                cancelLongPress();
+            }
+        }, true);
+
+        document.addEventListener('mouseup', cancelLongPress, true);
+        document.addEventListener('wheel', cancelLongPress, { passive: true, capture: true });
+        document.addEventListener('keydown', cancelLongPress, true);
+
+        document.addEventListener('click', function (e) {
+            if (suppressNextClick) {
+                suppressNextClick = false;
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }, true);
+    })();
+
     window.rotmgCopyText = async function (text) {
         if (!text) return false;
         try {

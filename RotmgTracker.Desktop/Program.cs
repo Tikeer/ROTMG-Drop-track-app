@@ -43,12 +43,18 @@ public class Program
             .SetSize(1280, 860)
             .SetMinSize(900, 620)
             .Center()
+            .RegisterWindowCreatedHandler((sender, _) =>
+            {
+                WindowChromeTheme.Apply(app.MainWindow, uiSettings.Theme);
+            })
             .RegisterCustomSchemeHandler("rotmg-sprites", (object sender, string scheme, string url, out string contentType) =>
             {
                 contentType = "image/png";
                 byte[]? bytes = sprites.GetAtlasPngBytes();
                 return bytes != null ? new MemoryStream(bytes, writable: false) : Stream.Null;
             });
+
+        uiSettings.Changed += () => WindowChromeTheme.Apply(app.MainWindow, uiSettings.Theme);
 
         app.Run();
     }

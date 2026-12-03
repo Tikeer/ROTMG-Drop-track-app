@@ -11,21 +11,35 @@
                 LIVE
             </span>
         }
-        <span class="badge-nossnl badge-readonly inline-meta-item">
+        <span class="badge-nossnl badge-readonly inline-meta-item"
+              title="@(State.IsInRealm && State.RealmScorePercent.HasValue ? $"Realm Score: {State.RealmScoreCurrent:N0} / {State.RealmScoreMax:N0}" : "Current in-game location")">
             <GameSprite PortalObjectType="State.CurrentDungeonPortalType" DungeonName="@State.CurrentDungeonName" Size="17" />
-            <span>@State.CurrentDungeonName</span>
-            @if (State.CurrentDungeonGraves > 0)
+            @if (State.IsInRealm)
             {
-                <span class="graves-inline">(@State.CurrentDungeonGraves.ToString("0.#")/10 <UiIcon Name="skull" Size="11" />)</span>
+                <span>@(string.IsNullOrEmpty(State.CurrentRealmName) ? State.CurrentDungeonName : $"Realm — {State.CurrentRealmName}")</span>
+                @if (State.RealmScorePercent.HasValue)
+                {
+                    double pct = State.RealmScorePercent.Value;
+                    string scoreClass = pct >= 90 ? "is-closing" : pct >= 75 ? "is-high" : "";
+                    <span class="realm-score-pill @scoreClass">@pct.ToString("0.0")%</span>
+                }
+            }
+            else
+            {
+                <span>@State.CurrentDungeonName</span>
+                @if (State.CurrentDungeonGraves > 0)
+                {
+                    <span class="graves-inline">(@State.CurrentDungeonGraves.ToString("0.#")/10 <UiIcon Name="skull" Size="11" />)</span>
+                }
             }
         </span>
     </div>
 
-    <div style="display: flex; gap: 12px; align-items: center;">
-        <span style="color: var(--text-muted); font-size: 0.86rem;">
-            @State.ActiveCharacter.Class #@State.ActiveCharacter.ClassSlotNumber Total:
-            <strong style="color: var(--accent-gold);">@State.ActiveCharacter.TotalDrops</strong>
+    <div style="display: flex; gap: 10px; align-items: center;">
+        <span style="color: var(--text-muted); font-size: 0.82rem;">
+            Session since <strong style="color: var(--text-primary);">@State.SessionStartedAt.ToString("HH:mm")</strong>
         </span>
+        <button type="button" class="btn btn-sm" title="Clear current session Live Feed (Loot History is preserved)" @onclick="ClearFeed">Clear Feed</button>
         <button type="button" class="btn btn-sm" @onclick='() => OnSetTab.InvokeAsync("loot")'>Full History →</button>
     </div>
 </div>
@@ -101,21 +115,47 @@
 </div>
 
 @{
-    var scopedLoot = State.GetLootSnapshot(_filter.Scope);
-    var allGroups = UiHelpers.GroupByBagInstance(_filter.Apply(scopedLoot));
-    var visibleGroups = allGroups.Take(_visibleBags).ToList();
+    // Live Feed shows ONLY the current play session (drops since SessionStartedAt + live dungeon/boss/realm events)
+    var sessionLoot = State.GetLootSnapshot(_filter.Scope)
+        .Where(l => l.DroppedAt >= State.SessionStartedAt)
+        .ToList();
+    var allGroups = UiHelpers.GroupByBagInstance(_filter.Apply(sessionLoot));
     int matchedItems = allGroups.Sum(g => g.Count);
+
+    var rawEvents = State.GetSessionEventsSnapshot();
+    bool showEvents = !_filter.Quality.HasValue && !_filter.Rarity.HasValue;
+    var filteredEvents = showEvents
+        ? rawEvents.Where(ev =>
+            (string.IsNullOrWhiteSpace(_filter.Dungeon) || string.Equals(ev.DungeonName, _filter.Dungeon, StringComparison.OrdinalIgnoreCase)) &&
+            (string.IsNullOrWhiteSpace(_filter.SearchQuery) ||
+                ev.Title.Contains(_filter.SearchQuery.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                ev.Subtitle.Contains(_filter.SearchQuery.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                ev.DungeonName.Contains(_filter.SearchQuery.Trim(), StringComparison.OrdinalIgnoreCase)))
+            .ToList()
+        : new List<LiveFeedEvent>();
+
+    var timeline = new List<FeedTimelineEntry>(allGroups.Count + filteredEvents.Count);
+    foreach (var g in allGroups)
+        timeline.Add(new FeedTimelineEntry(g[0].DroppedAt, g, null));
+    foreach (var ev in filteredEvents)
+        timeline.Add(new FeedTimelineEntry(ev.Timestamp, null, ev));
+
+    timeline.Sort((a, b) => b.Timestamp.CompareTo(a.Timestamp));
+    var visibleEntries = timeline.Take(_visibleBags).ToList();
+    int sessionRuns = rawEvents.Count(e => e.Kind == LiveFeedEventKind.DungeonCompleted);
 }
 
 <LootFilterBar Filter="_filter"
-               SourceLoot="scopedLoot"
+               SourceLoot="sessionLoot"
                ActiveCharacterTitle="@State.ActiveCharacter.FormattedTitle"
                OnChanged="OnFiltersChanged" />
 
 <div class="feed-meta-row">
     <span>
-        Showing <strong>@visibleGroups.Count</strong> of <strong>@allGroups.Count</strong> bags
-        (<strong>@matchedItems</strong> items)
+        This session: <strong>@allGroups.Count</strong> bag@(allGroups.Count == 1 ? "" : "s")
+        (<strong>@matchedItems</strong> items) •
+        <strong>@sessionRuns</strong> dungeon@(sessionRuns == 1 ? "" : "s") completed •
+        <strong>@filteredEvents.Count</strong> event@(filteredEvents.Count == 1 ? "" : "s")
     </span>
     @if (_filter.Quality.HasValue)
     {
@@ -126,30 +166,85 @@
     }
 </div>
 
-@if (allGroups.Count == 0)
+@if (timeline.Count == 0)
 {
     <div class="empty-state">
-        @(_filter.HasActiveFilters ? "No drops match the active Live Feed filters." : "No bag drops recorded yet.")
+        @if (_filter.HasActiveFilters)
+        {
+            <span>No live session drops or events match the active filters.</span>
+        }
+        else
+        {
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
+                <span>Live Feed tracks only your current session. Enter a Realm or Dungeon in-game to see live events and drops appear here!</span>
+                <button type="button" class="btn btn-sm" @onclick='() => OnSetTab.InvokeAsync("loot")'>Browse Past Drops in Loot History →</button>
+            </div>
+        }
     </div>
 }
 else
 {
     <div class="quest-list feed-list-compact">
-        @foreach (var bagGroup in visibleGroups)
+        @foreach (var entry in visibleEntries)
         {
-            <BagDropRow BagGroup="bagGroup"
-                        Compact="true"
-                        OnOpenFight="OnOpenFight"
-                        OnFilterDungeon="FilterByDungeon"
-                        OnFilterCharacter="FilterByCharacter" />
+            if (entry.BagGroup != null)
+            {
+                <BagDropRow BagGroup="entry.BagGroup"
+                            Compact="true"
+                            OnOpenFight="OnOpenFight"
+                            OnFilterDungeon="FilterByDungeon"
+                            OnFilterCharacter="FilterByCharacter" />
+            }
+            else if (entry.Event != null)
+            {
+                var ev = entry.Event;
+                <div class="feed-event-card @GetEventCssClass(ev.Kind)">
+                    <div class="feed-event-left">
+                        <span class="feed-event-icon">
+                            @if (ev.Kind == LiveFeedEventKind.BossDefeated && (!string.IsNullOrEmpty(ev.BossName) || ev.BossObjectType > 0))
+                            {
+                                <GameSprite BossObjectType="ev.BossObjectType" BossName="@ev.BossName" Size="20" Title="@ev.BossName" />
+                            }
+                            else if (!string.IsNullOrEmpty(ev.DungeonName))
+                            {
+                                <GameSprite PortalObjectType="ev.PortalObjectType" DungeonName="@ev.DungeonName" Size="20" Title="@ev.DungeonName" />
+                            }
+                            else
+                            {
+                                <UiIcon Name="clock" Size="15" />
+                            }
+                        </span>
+                        <span class="feed-event-tag">@GetEventTag(ev.Kind)</span>
+                        <strong class="feed-event-title">@ev.Title</strong>
+                        @if (!string.IsNullOrEmpty(ev.Subtitle))
+                        {
+                            <span class="feed-event-sub">@ev.Subtitle</span>
+                        }
+                    </div>
+                    <div class="feed-event-right">
+                        @if (ev.CombatSessionId.HasValue)
+                        {
+                            Guid sid = ev.CombatSessionId.Value;
+                            <button type="button"
+                                    class="btn btn-sm inline-meta-item"
+                                    style="border-color: var(--accent-gold); color: var(--accent-gold);"
+                                    @onclick="() => OnOpenFight.InvokeAsync(sid)">
+                                <UiIcon Name="sword" Size="12" />
+                                <span>DPS</span>
+                            </button>
+                        }
+                        <span class="feed-event-time">@ev.Timestamp.ToString("HH:mm:ss")</span>
+                    </div>
+                </div>
+            }
         }
     </div>
 
-    @if (visibleGroups.Count < allGroups.Count)
+    @if (visibleEntries.Count < timeline.Count)
     {
         <div style="display: flex; justify-content: center; gap: 10px; margin: 10px 0;">
             <button type="button" class="btn btn-sm" @onclick="LoadMore">
-                Load @FeedStep more (@(allGroups.Count - visibleGroups.Count) left)
+                Load @FeedStep more (@(timeline.Count - visibleEntries.Count) left)
             </button>
             <button type="button" class="btn btn-sm" @onclick='() => OnSetTab.InvokeAsync("loot")'>
                 Open Full Loot History →
@@ -159,10 +254,12 @@ else
 }
 
 @code {
+    private sealed record FeedTimelineEntry(DateTime Timestamp, List<LootDropRecord>? BagGroup, LiveFeedEvent? Event);
+
     [Parameter] public EventCallback<string> OnSetTab { get; set; }
     [Parameter] public EventCallback<Guid> OnOpenFight { get; set; }
 
-    private const int FeedStep = 25;
+    private const int FeedStep = 40;
     private int _visibleBags = FeedStep;
 
     private readonly LootFilterState _filter = new()
@@ -183,6 +280,32 @@ else
         DropType.Shiny,
         DropType.Shivine
     ];
+
+    private void ClearFeed()
+    {
+        State.ClearLiveFeedSession();
+        _visibleBags = FeedStep;
+    }
+
+    private static string GetEventCssClass(LiveFeedEventKind kind) => kind switch
+    {
+        LiveFeedEventKind.EnteredDungeon => "ev-dungeon",
+        LiveFeedEventKind.EnteredRealm => "ev-realm",
+        LiveFeedEventKind.DungeonCompleted => "ev-complete",
+        LiveFeedEventKind.BossDefeated => "ev-boss",
+        LiveFeedEventKind.CharacterDied => "ev-death",
+        _ => "ev-nexus"
+    };
+
+    private static string GetEventTag(LiveFeedEventKind kind) => kind switch
+    {
+        LiveFeedEventKind.EnteredDungeon => "ENTERED",
+        LiveFeedEventKind.EnteredRealm => "REALM",
+        LiveFeedEventKind.DungeonCompleted => "CLEARED",
+        LiveFeedEventKind.BossDefeated => "BOSS KILL",
+        LiveFeedEventKind.CharacterDied => "DEATH",
+        _ => "NEXUS"
+    };
 
     private void ToggleQualityFilter(DropType quality)
     {

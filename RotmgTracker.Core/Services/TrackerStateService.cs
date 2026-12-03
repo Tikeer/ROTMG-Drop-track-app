@@ -9,6 +9,29 @@ using System.Collections.Concurrent;
 
 namespace RotmgTrackerV1.Core.Services;
 
+public enum LiveFeedEventKind
+{
+    EnteredDungeon,
+    EnteredRealm,
+    EnteredNexus,
+    BossDefeated,
+    DungeonCompleted,
+    CharacterDied
+}
+
+public sealed record LiveFeedEvent(
+    Guid Id,
+    DateTime Timestamp,
+    LiveFeedEventKind Kind,
+    string Title,
+    string Subtitle,
+    string DungeonName = "",
+    int PortalObjectType = 0,
+    string BossName = "",
+    int BossObjectType = 0,
+    double Graves = 0,
+    Guid? CombatSessionId = null);
+
 public class TrackerSaveData
 {
     public List<CharacterSession> ActiveCharacters { get; set; } = new();
@@ -53,6 +76,19 @@ public partial class TrackerStateService
     public string CurrentDungeonName { get; private set; } = "Nexus";
     public double CurrentDungeonGraves { get; private set; } = 0.0;
     public int CurrentDungeonPortalType { get; private set; } = 0;
+    public bool IsInRealm { get; private set; }
+    public string CurrentRealmName { get; private set; } = string.Empty;
+    public int RealmScoreCurrent { get; private set; }
+    public int RealmScoreMax { get; private set; }
+    public double? RealmScorePercent => IsInRealm && RealmScoreMax > 0
+        ? Math.Clamp((double)RealmScoreCurrent / RealmScoreMax * 100.0, 0.0, 100.0)
+        : null;
+
+    public DateTime SessionStartedAt { get; private set; } = DateTime.Now;
+    private readonly List<LiveFeedEvent> _sessionEvents = new();
+    private const int MaxSessionEvents = 250;
+    private DateTime _lastRealmScoreNotifyUtc = DateTime.MinValue;
+
     public Guid? LastCompletedCombatSessionId { get; private set; }
     
     public ConcurrentDictionary<int, PlayerDpsEntry> CurrentDungeonPlayers { get; } = new();
@@ -644,7 +680,22 @@ public partial class TrackerStateService
 
         Data.CombatHistory.Insert(0, session);
         LastCompletedCombatSessionId = session.Id;
+
+        AddSessionEventLocked(new LiveFeedEvent(
+            Id: Guid.NewGuid(),
+            Timestamp: session.EndedAt,
+            Kind: LiveFeedEventKind.BossDefeated,
+            Title: $"Boss Defeated — {bossName}",
+            Subtitle: $"{CurrentDungeonName} • {participants.Count} player{(participants.Count == 1 ? "" : "s")} • {totalDmg:N0} total DMG",
+            DungeonName: CurrentDungeonName,
+            PortalObjectType: CurrentDungeonPortalType,
+            BossName: bossName,
+            BossObjectType: bossObjectType,
+            Graves: graveDifficulty,
+            CombatSessionId: session.Id));
+
         SaveAsync();
+        NotifyStateChanged();
         return session.Id;
     }
 
@@ -686,20 +737,37 @@ public partial class TrackerStateService
         using var guard = LockState();
 
         var current = ActiveCharacter;
+        string cleanDungeon = dungeonName.Trim();
+        string cleanBoss = string.IsNullOrWhiteSpace(bossName) ? string.Empty : bossName.Trim();
+        int resolvedPortal = portalId > 0 ? portalId : CurrentDungeonPortalType;
+        var completedAt = DateTime.Now;
+
         Data.DungeonRuns.Insert(0, new DungeonRunRecord
         {
             CharacterId = current.Id,
             CharacterName = current.FormattedTitle,
             CharacterClass = current.Class,
-            DungeonName = dungeonName.Trim(),
-            PortalId = portalId > 0 ? portalId : CurrentDungeonPortalType,
-            BossName = string.IsNullOrWhiteSpace(bossName) ? string.Empty : bossName.Trim(),
+            DungeonName = cleanDungeon,
+            PortalId = resolvedPortal,
+            BossName = cleanBoss,
             DifficultyTier = difficulty,
             ServerName = CurrentServerName,
             IsSeasonal = current.IsSeasonal,
             SeasonTag = current.SeasonTag,
-            CompletedAt = DateTime.Now
+            CompletedAt = completedAt
         });
+
+        AddSessionEventLocked(new LiveFeedEvent(
+            Id: Guid.NewGuid(),
+            Timestamp: completedAt,
+            Kind: LiveFeedEventKind.DungeonCompleted,
+            Title: $"Completed {cleanDungeon}",
+            Subtitle: string.IsNullOrEmpty(cleanBoss)
+                ? $"{current.FormattedTitle} • {CurrentServerName}"
+                : $"Defeated {cleanBoss} • {current.FormattedTitle}",
+            DungeonName: cleanDungeon,
+            PortalObjectType: resolvedPortal,
+            BossName: cleanBoss));
 
         SaveAsync();
         NotifyStateChanged();
@@ -1104,19 +1172,145 @@ public partial class TrackerStateService
         }
 
         Data.ActiveCharacterId = Data.ActiveCharacters[0].Id;
+
+        AddSessionEventLocked(new LiveFeedEvent(
+            Id: Guid.NewGuid(),
+            Timestamp: deadChar.DiedAt ?? DateTime.Now,
+            Kind: LiveFeedEventKind.CharacterDied,
+            Title: $"{deadChar.FormattedTitle} Fell in Battle",
+            Subtitle: $"Killed by {deadChar.KilledBy} in {deadChar.DeathDungeon} • {deadChar.BaseFame:N0} Base Fame",
+            DungeonName: deadChar.DeathDungeon ?? string.Empty,
+            BossName: deadChar.KilledBy ?? string.Empty));
+
         SaveAsync();
         NotifyStateChanged();
     }
 
-    public void EnterDungeon(string dungeonName, double graveDifficulty = 3.5, int portalObjectType = 0)
+    private void AddSessionEventLocked(LiveFeedEvent ev)
+    {
+        _sessionEvents.Insert(0, ev);
+        if (_sessionEvents.Count > MaxSessionEvents)
+            _sessionEvents.RemoveRange(MaxSessionEvents, _sessionEvents.Count - MaxSessionEvents);
+    }
+
+    public List<LiveFeedEvent> GetSessionEventsSnapshot()
+    {
+        using var guard = LockState();
+        return _sessionEvents.ToList();
+    }
+
+    public void ClearLiveFeedSession()
+    {
+        using var guard = LockState();
+        SessionStartedAt = DateTime.Now;
+        _sessionEvents.Clear();
+        NotifyStateChanged();
+    }
+
+    public void UpdateRealmScore(int currentScore)
+    {
+        if (currentScore < 0) return;
+
+        bool shouldNotify = false;
+        using (LockState())
+        {
+            if (!IsInRealm) return;
+            if (RealmScoreMax <= 0) RealmScoreMax = 300_000;
+            if (RealmScoreCurrent == currentScore) return;
+
+            double oldPct = Math.Round((double)RealmScoreCurrent / RealmScoreMax * 100.0, 1);
+            RealmScoreCurrent = currentScore;
+            double newPct = Math.Round((double)RealmScoreCurrent / RealmScoreMax * 100.0, 1);
+
+            var now = DateTime.UtcNow;
+            if (Math.Abs(newPct - oldPct) >= 0.1 || (now - _lastRealmScoreNotifyUtc).TotalMilliseconds >= 1000)
+            {
+                _lastRealmScoreNotifyUtc = now;
+                shouldNotify = true;
+            }
+        }
+
+        if (shouldNotify)
+            NotifyStateChanged();
+    }
+
+    public void EnterDungeon(
+        string dungeonName,
+        double graveDifficulty = 3.5,
+        int portalObjectType = 0,
+        bool isRealm = false,
+        string realmName = "",
+        int initialRealmScore = 0,
+        int maxRealmScore = 0)
     {
         using var guard = LockState();
 
-        CurrentDungeonName = string.IsNullOrWhiteSpace(dungeonName) ? "Unknown Dungeon" : dungeonName;
-        CurrentDungeonGraves = graveDifficulty;
+        string cleanName = string.IsNullOrWhiteSpace(dungeonName) ? "Unknown Dungeon" : dungeonName.Trim();
+        bool isNexus = cleanName.Equals("Nexus", StringComparison.OrdinalIgnoreCase);
+        bool isUtilityHub = isNexus || cleanName is "Vault" or "Daily Quest Room" or "Pet Yard" or "Guild Hall" or "Cloth Bazaar";
+        bool sameAsPrevious = string.Equals(CurrentDungeonName, cleanName, StringComparison.OrdinalIgnoreCase) &&
+                              (!isRealm || string.Equals(CurrentRealmName, realmName, StringComparison.OrdinalIgnoreCase));
+
+        CurrentDungeonName = cleanName;
+        CurrentDungeonGraves = isRealm || isUtilityHub ? 0.0 : graveDifficulty;
         CurrentDungeonPortalType = portalObjectType;
+        IsInRealm = isRealm;
+        CurrentRealmName = isRealm ? realmName : string.Empty;
+        RealmScoreCurrent = isRealm ? Math.Max(0, initialRealmScore) : 0;
+        RealmScoreMax = isRealm ? (maxRealmScore > 0 ? maxRealmScore : 300_000) : 0;
         LastCompletedCombatSessionId = null;
         CurrentDungeonPlayers.Clear();
+
+        if (!sameAsPrevious)
+        {
+            if (isRealm)
+            {
+                string rTitle = string.IsNullOrWhiteSpace(realmName)
+                    ? "Entered Realm of the Mad God"
+                    : $"Entered Realm — {realmName}";
+                string pctSuffix = RealmScoreMax > 0
+                    ? $" • Realm Score: {Math.Clamp((double)RealmScoreCurrent / RealmScoreMax * 100.0, 0, 100):0.0}%"
+                    : string.Empty;
+
+                AddSessionEventLocked(new LiveFeedEvent(
+                    Id: Guid.NewGuid(),
+                    Timestamp: DateTime.Now,
+                    Kind: LiveFeedEventKind.EnteredRealm,
+                    Title: rTitle,
+                    Subtitle: $"{CurrentServerName}{pctSuffix}",
+                    DungeonName: cleanName,
+                    PortalObjectType: portalObjectType));
+            }
+            else if (isNexus)
+            {
+                // Avoid spamming Nexus tile at very start before any gameplay happened
+                if (_sessionEvents.Count > 0)
+                {
+                    AddSessionEventLocked(new LiveFeedEvent(
+                        Id: Guid.NewGuid(),
+                        Timestamp: DateTime.Now,
+                        Kind: LiveFeedEventKind.EnteredNexus,
+                        Title: "Returned to Nexus",
+                        Subtitle: CurrentServerName,
+                        DungeonName: cleanName,
+                        PortalObjectType: portalObjectType));
+                }
+            }
+            else if (!isUtilityHub)
+            {
+                string gravesPart = graveDifficulty > 0 ? $"{graveDifficulty:0.#}/10 graves • " : string.Empty;
+                AddSessionEventLocked(new LiveFeedEvent(
+                    Id: Guid.NewGuid(),
+                    Timestamp: DateTime.Now,
+                    Kind: LiveFeedEventKind.EnteredDungeon,
+                    Title: $"Entered {cleanName}",
+                    Subtitle: $"{gravesPart}{CurrentServerName}",
+                    DungeonName: cleanName,
+                    PortalObjectType: portalObjectType,
+                    Graves: graveDifficulty));
+            }
+        }
+
         NotifyStateChanged();
     }
 

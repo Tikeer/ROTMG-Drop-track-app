@@ -246,7 +246,11 @@ public class RotmgStreamProcessor
                 break;
 
             case RotmgProtocolConstants.PacketMapInfo:
-                ParseMapInfo(ref reader);
+                ParseMapInfo(ref reader, body);
+                break;
+
+            case RotmgProtocolConstants.PacketRealmScoreUpdate:
+                ParseRealmScoreUpdate(ref reader);
                 break;
 
             case RotmgProtocolConstants.PacketCreateSuccess:
@@ -278,7 +282,25 @@ public class RotmgStreamProcessor
 
     private bool _currentMapIsRealm;
 
-    private void ParseMapInfo(ref RotmgPacketReader reader)
+    private void ParseRealmScoreUpdate(ref RotmgPacketReader reader)
+    {
+        if (!_currentMapIsRealm || reader.Remaining < 4) return;
+        int score = reader.ReadInt32();
+        if (score >= 0)
+            _state.UpdateRealmScore(score);
+    }
+
+    private static string CleanRealmDisplayName(string rawRealmName)
+    {
+        if (string.IsNullOrWhiteSpace(rawRealmName)) return string.Empty;
+        string s = rawRealmName.Trim();
+        int dot = s.LastIndexOf('.');
+        if (dot >= 0 && dot + 1 < s.Length)
+            s = s[(dot + 1)..];
+        return s.Equals("Nexus", StringComparison.OrdinalIgnoreCase) ? string.Empty : s;
+    }
+
+    private void ParseMapInfo(ref RotmgPacketReader reader, ReadOnlySpan<byte> rawBody)
     {
         // Wejście na nową mapę = opuszczenie poprzedniej instancji -> ewentualne zaliczenie dungeona
         CommitInstanceCompletion();
@@ -311,7 +333,23 @@ public class RotmgStreamProcessor
             mapName.Contains("Realm of the Mad God", StringComparison.OrdinalIgnoreCase) ||
             displayName.Contains("Realm of the Mad God", StringComparison.OrdinalIgnoreCase);
 
-        Capture?.Note($"MAP_INFO: Name=\"{mapName}\", Display=\"{displayName}\", RealmName=\"{realmName}\", Graves={mapDifficultyGraves}, Realm={_currentMapIsRealm}");
+        int initialRealmScore = 0;
+        int maxRealmScore = 0;
+        if (_currentMapIsRealm && rawBody.Length >= 10)
+        {
+            // Tail pakietu MapInfo w Realm Rework kończy się markerem 0xFFFF + int32 maxRealmScore + int32 currentRealmScore (BE)
+            int tailMax = (rawBody[^8] << 24) | (rawBody[^7] << 16) | (rawBody[^6] << 8) | rawBody[^5];
+            int tailCur = (rawBody[^4] << 24) | (rawBody[^3] << 16) | (rawBody[^2] << 8) | rawBody[^1];
+            if (tailMax is >= 10_000 and <= 10_000_000 && tailCur >= 0 && tailCur <= tailMax * 2)
+            {
+                maxRealmScore = tailMax;
+                initialRealmScore = tailCur;
+            }
+        }
+
+        string cleanRealmName = _currentMapIsRealm ? CleanRealmDisplayName(realmName) : string.Empty;
+
+        Capture?.Note($"MAP_INFO: Name=\"{mapName}\", Display=\"{displayName}\", RealmName=\"{realmName}\", Graves={mapDifficultyGraves}, Realm={_currentMapIsRealm}, Score={initialRealmScore}/{maxRealmScore}");
 
         string cleanName = !string.IsNullOrWhiteSpace(displayName) && !displayName.StartsWith('{')
             ? displayName
@@ -319,9 +357,9 @@ public class RotmgStreamProcessor
 
         if (!string.IsNullOrWhiteSpace(cleanName))
         {
-            double graves = _gameData.ResolveDungeonGraveDifficulty(cleanName, mapDifficultyGraves);
+            double graves = _currentMapIsRealm ? 0.0 : _gameData.ResolveDungeonGraveDifficulty(cleanName, mapDifficultyGraves);
             var portal = _gameData.ResolvePortalByDungeonName(cleanName);
-            _state.EnterDungeon(cleanName, graves, portal?.ObjectType ?? 0);
+            _state.EnterDungeon(cleanName, graves, portal?.ObjectType ?? 0, _currentMapIsRealm, cleanRealmName, initialRealmScore, maxRealmScore);
         }
     }
 

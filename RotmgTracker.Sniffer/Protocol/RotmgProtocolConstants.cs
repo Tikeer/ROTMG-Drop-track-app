@@ -15,6 +15,7 @@ public static class RotmgProtocolConstants
     public const byte PacketCreateSuccess = 101;// Server -> Client: ObjectId naszej postaci i jej CharId
     public const byte PacketDamage = 75;        // Server -> Client: obrażenia zadane bossowi + flaga zabicia
     public const byte PacketDeath = 46;         // Server -> Client: śmierć postaci (Graveyard)
+    public const byte PacketRealmScoreUpdate = 169; // Server -> Client: int32 currentRealmScore (Realm Rework, potwierdzone w capture)
 
     // ID statystyk w ObjectStatusData (StatData)
     public const int StatMaxHp = 0;
