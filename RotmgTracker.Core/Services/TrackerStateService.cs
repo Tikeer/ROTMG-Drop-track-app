@@ -1480,7 +1480,7 @@ public partial class TrackerStateService
         if (changed) NotifyStateChanged();
     }
 
-    public void RecordPlayerDamage(int objectId, string playerName, RotmgClass charClass, int damage)
+    public void RecordPlayerDamage(int objectId, string playerName, RotmgClass charClass, int damage, bool forceIsMe = false)
     {
         if (damage <= 0) return;
 
@@ -1493,10 +1493,14 @@ public partial class TrackerStateService
                 ObjectId = objectId,
                 PlayerName = playerName,
                 Class = charClass,
-                IsMe = !string.IsNullOrEmpty(LinkedAccountName) &&
-                       string.Equals(playerName, LinkedAccountName, StringComparison.OrdinalIgnoreCase)
+                IsMe = forceIsMe || (!string.IsNullOrEmpty(LinkedAccountName) &&
+                       string.Equals(playerName, LinkedAccountName, StringComparison.OrdinalIgnoreCase))
             };
             CurrentDungeonPlayers[objectId] = entry;
+        }
+        else if (forceIsMe && !entry.IsMe)
+        {
+            entry.IsMe = true;
         }
 
         entry.TotalDamage += damage;

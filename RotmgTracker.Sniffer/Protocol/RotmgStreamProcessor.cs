@@ -296,7 +296,7 @@ public class RotmgStreamProcessor
         RotmgClass myClass = _localClass ?? _state.ActiveCharacter.Class;
         int myId = _myObjectId > 0 ? _myObjectId : -1;
 
-        _state.RecordPlayerDamage(myId, myName, myClass, dmgInt);
+        _state.RecordPlayerDamage(myId, myName, myClass, dmgInt, forceIsMe: true);
         if (enemy.Metadata.IsBoss)
             _lastDamagedBossOnMap = enemy.Metadata;
     }
