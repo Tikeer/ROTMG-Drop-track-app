@@ -355,6 +355,11 @@ public sealed class PacketCaptureLogger : IDisposable
             {
                 short size = r.ReadInt16();
                 string xml = Encoding.UTF8.GetString(body[2..]).Replace("\r", string.Empty).Replace("\n", "\\n");
+                xml = System.Text.RegularExpressions.Regex.Replace(
+                    xml,
+                    "<AccountId>[^<]*</AccountId>",
+                    "<AccountId>***REDACTED***</AccountId>",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                 return $"NewCharacterInfo size={size} xmlLen={body.Length - 2} xml={xml}";
             }
 
@@ -446,6 +451,9 @@ public sealed class PacketCaptureLogger : IDisposable
                 byte bubble = r.ReadByte();
                 string recipient = r.ReadUtfString();
                 string text = r.ReadUtfString();
+                bool isPrivateWhisper = !string.IsNullOrEmpty(recipient) && !recipient.StartsWith('*');
+                if (isPrivateWhisper)
+                    return $"Text name=\"<private>\" objId={objectId} stars={stars} bubble={bubble} recipient=\"<redacted>\" text=\"<private whisper redacted>\"";
                 return $"Text name=\"{name}\" objId={objectId} stars={stars} bubble={bubble} recipient=\"{recipient}\" text=\"{text}\"";
             }
 

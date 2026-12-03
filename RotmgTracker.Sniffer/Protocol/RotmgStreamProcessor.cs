@@ -1,4 +1,5 @@
 using RotmgTrackerV1.Core.Enums;
+using RotmgTrackerV1.Core.Models;
 using RotmgTrackerV1.Core.Services;
 using RotmgTrackerV1.Sniffer.Crypto;
 using RotmgTrackerV1.Sniffer.Diagnostics;
@@ -218,6 +219,11 @@ public class RotmgStreamProcessor
         }
     }
 
+    // Ostatnie własne strzały (bulletId -> weaponItemId) do estymacji własnego DPS z EnemyHit
+    private readonly Dictionary<ushort, int> _recentPlayerBullets = new();
+    private int _localTotalAtt = 50;
+    private int _localTotalDex = 50;
+
     private void HandleClientPacket(byte packetId, ReadOnlySpan<byte> body)
     {
         var reader = new RotmgPacketReader(body);
@@ -232,7 +238,67 @@ public class RotmgStreamProcessor
             case RotmgProtocolConstants.PacketInvDrop:
                 _lastPlayerInvDropTime = DateTime.UtcNow;
                 break;
+
+            case RotmgProtocolConstants.PacketPlayerShoot:
+                ParsePlayerShoot(ref reader);
+                break;
+
+            case RotmgProtocolConstants.PacketEnemyHit:
+                ParseEnemyHit(ref reader);
+                break;
         }
+    }
+
+    private void ParsePlayerShoot(ref RotmgPacketReader reader)
+    {
+        // C->S PlayerShoot (32 B body): int32 time + uint16 bulletId + uint16 containerType + ...
+        if (reader.Remaining < 8) return;
+        reader.Skip(4); // time
+        ushort bulletId = reader.ReadUInt16();
+        ushort containerType = reader.ReadUInt16();
+
+        if (_recentPlayerBullets.Count > 512)
+            _recentPlayerBullets.Clear();
+        _recentPlayerBullets[bulletId] = containerType;
+    }
+
+    private void ParseEnemyHit(ref RotmgPacketReader reader)
+    {
+        // C->S EnemyHit (19 B body): int32 time + uint16 bulletId + int32 targetId + bool kill + WorldPos(8)
+        if (reader.Remaining < 10) return;
+        reader.Skip(4); // time
+        ushort bulletId = reader.ReadUInt16();
+        int targetId = reader.ReadInt32();
+
+        if (!_enemiesOnMap.TryGetValue(targetId, out var enemy)) return;
+        if (!enemy.Metadata.IsBoss && enemy.Metadata.MaxHp < 5000) return;
+
+        int weaponId = _recentPlayerBullets.TryGetValue(bulletId, out int shotContainer) && shotContainer > 0
+            ? shotContainer
+            : (_state.ActiveCharacter.EquipmentIds is { Length: > 0 } ? _state.ActiveCharacter.EquipmentIds[0] : 0);
+
+        if (weaponId <= 0 || !_gameData.TryGetItem(weaponId, out var weapon) || weapon.MaxDamage <= 0)
+            return;
+
+        double estDmg = DpsCalculator.CalculateSingleHitDamage(
+            weapon.MinDamage,
+            weapon.MaxDamage,
+            _localTotalAtt,
+            enemy.Metadata.Defense,
+            weapon.ArmorPiercing);
+
+        int dmgInt = (int)Math.Round(estDmg);
+        if (dmgInt <= 0) return;
+
+        string myName = !string.IsNullOrWhiteSpace(_state.LinkedAccountName)
+            ? _state.LinkedAccountName
+            : _state.ActiveCharacter.FormattedTitle;
+        RotmgClass myClass = _localClass ?? _state.ActiveCharacter.Class;
+        int myId = _myObjectId > 0 ? _myObjectId : -1;
+
+        _state.RecordPlayerDamage(myId, myName, myClass, dmgInt);
+        if (enemy.Metadata.IsBoss)
+            _lastDamagedBossOnMap = enemy.Metadata;
     }
 
     private void HandleServerPacket(byte packetId, ReadOnlySpan<byte> body)
@@ -251,6 +317,14 @@ public class RotmgStreamProcessor
 
             case RotmgProtocolConstants.PacketRealmScoreUpdate:
                 ParseRealmScoreUpdate(ref reader);
+                break;
+
+            case RotmgProtocolConstants.PacketText:
+                ParseOryxText(ref reader);
+                break;
+
+            case RotmgProtocolConstants.PacketVaultUpdate:
+                ParseVaultUpdate(ref reader);
                 break;
 
             case RotmgProtocolConstants.PacketCreateSuccess:
@@ -288,6 +362,179 @@ public class RotmgStreamProcessor
         int score = reader.ReadInt32();
         if (score >= 0)
             _state.UpdateRealmScore(score);
+    }
+
+    private void ParseOryxText(ref RotmgPacketReader reader)
+    {
+        if (reader.Remaining < 10) return;
+
+        string name = reader.ReadUtfString();
+        reader.Skip(4 + 2 + 1); // objectId (4) + stars (2) + bubble (1)
+        string recipient = reader.ReadUtfString();
+        string text = reader.ReadUtfString();
+
+        // Ignorujemy wszystkie whispery i czaty graczy — śledzimy WYŁĄCZNIE ogłoszenia Oryxa / Realmu
+        if (!string.IsNullOrEmpty(recipient)) return;
+        bool isOryx = name.Equals("#Oryx the Mad God", StringComparison.OrdinalIgnoreCase)
+                      || name.Equals("Oryx the Mad God", StringComparison.OrdinalIgnoreCase);
+        if (!isOryx || string.IsNullOrWhiteSpace(text)) return;
+
+        // Próbujemy odczytać pierwszy obiekt JSON {"k":"...","t":{...}} (RotMG czasem skleja dwa takie same bloki)
+        string trimmed = text.Trim();
+        if (trimmed.StartsWith('{'))
+        {
+            int closeIdx = trimmed.IndexOf("}{", StringComparison.Ordinal);
+            string firstJson = closeIdx > 0 ? trimmed[..(closeIdx + 1)] : trimmed;
+
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(firstJson);
+                var root = doc.RootElement;
+                string key = root.TryGetProperty("k", out var kEl) ? (kEl.GetString() ?? string.Empty) : string.Empty;
+                if (string.IsNullOrWhiteSpace(key)) return;
+
+                // Pomijamy zwykły spam o zgonach losowych graczy
+                if (key.Equals("s.minion_food", StringComparison.OrdinalIgnoreCase) ||
+                    key.Contains("minion", StringComparison.OrdinalIgnoreCase))
+                    return;
+
+                string killer = string.Empty;
+                if (root.TryGetProperty("t", out var tEl) && tEl.ValueKind == System.Text.Json.JsonValueKind.Object)
+                {
+                    if (tEl.TryGetProperty("KILLER", out var kl) && kl.ValueKind == System.Text.Json.JsonValueKind.String)
+                        killer = kl.GetString() ?? string.Empty;
+                    else if (tEl.TryGetProperty("PLAYER", out var pl) && pl.ValueKind == System.Text.Json.JsonValueKind.String)
+                        killer = pl.GetString() ?? string.Empty;
+                }
+
+                // Format: stringlist.<Event_Name>.new.0 / .death.0 / .killed.1
+                if (key.StartsWith("stringlist.", StringComparison.OrdinalIgnoreCase))
+                {
+                    string[] parts = key.Split('.');
+                    if (parts.Length >= 3)
+                    {
+                        string rawBoss = parts[1];
+                        string action = parts[2].ToLowerInvariant();
+                        string niceBoss = FormatOryxEventName(rawBoss);
+
+                        if (action is "new" or "spawn" or "taunt")
+                        {
+                            _state.RecordOryxEvent($"Oryx Event Spawned — {niceBoss}", _state.CurrentRealmName is { Length: > 0 } rn ? $"Realm {rn}" : "Realm of the Mad God", niceBoss);
+                            return;
+                        }
+                        if (action is "death" or "killed" or "defeat")
+                        {
+                            string sub = string.IsNullOrEmpty(killer)
+                                ? (_state.CurrentRealmName is { Length: > 0 } rn ? $"Realm {rn}" : "Realm of the Mad God")
+                                : $"Defeated by {killer}";
+                            _state.RecordOryxEvent($"Oryx Event Defeated — {niceBoss}", sub, niceBoss);
+                            return;
+                        }
+                    }
+                }
+
+                // Zamknięcie Realmu / trzęsienie ziemi / Oryx Castle
+                if (key.Contains("close", StringComparison.OrdinalIgnoreCase) ||
+                    key.Contains("quake", StringComparison.OrdinalIgnoreCase) ||
+                    key.Contains("castle", StringComparison.OrdinalIgnoreCase) ||
+                    key.Contains("realm", StringComparison.OrdinalIgnoreCase))
+                {
+                    string label = FormatOryxEventName(key.Replace("s.", "", StringComparison.OrdinalIgnoreCase));
+                    _state.RecordOryxEvent($"Oryx — {label}", _state.CurrentRealmName is { Length: > 0 } rn ? $"Realm {rn}" : _state.CurrentDungeonName);
+                }
+            }
+            catch
+            {
+                // Ignoruj niepoprawny JSON
+            }
+            return;
+        }
+
+        // Zwykły tekst od Oryxa (np. zamknięcie realmu lub event sezonowy)
+        if (trimmed.Length <= 220)
+            _state.RecordOryxEvent("Oryx Announcement", trimmed);
+    }
+
+    private static string FormatOryxEventName(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "Realm Event";
+        string cleaned = raw.Trim();
+        foreach (var prefix in new[] { "LH_", "Realm_", "Event_", "New_", "S_" })
+        {
+            if (cleaned.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                cleaned = cleaned[prefix.Length..];
+        }
+        return cleaned.Replace('_', ' ').Trim();
+    }
+
+    // Akumulacja wieloczęściowego pakietu VaultUpdate (117) aż do flagi last == true
+    private readonly List<VaultItemEntry> _pendingVaultItems = new();
+    private int _pendingVaultSlots;
+
+    private void ParseVaultUpdate(ref RotmgPacketReader reader)
+    {
+        if (reader.Remaining < 10) return;
+
+        bool isLast = reader.ReadBool();
+        for (int i = 0; i < 5; i++)
+            reader.ReadCompressedInt(); // objIds: vault, material, gift, potion, spoils
+
+        var containerIds = new int[5][];
+        for (int c = 0; c < 5; c++)
+        {
+            int len = reader.ReadCompressedInt();
+            if (len < 0 || len > 5000) return;
+            var arr = new int[len];
+            for (int i = 0; i < len; i++)
+                arr[i] = reader.ReadCompressedInt();
+            containerIds[c] = arr;
+        }
+
+        // 6x int16: vaultCost, materialCost, potionCost, potionMax, nextPotionMax, unknownShort
+        if (reader.Remaining < 12) return;
+        reader.Skip(12);
+
+        // 3x UTF string: enchants for Vault (0), Gift Chest (2), Seasonal Spoils (4)
+        string encVault = reader.Remaining >= 2 ? reader.ReadUtfString() : string.Empty;
+        string encGift = reader.Remaining >= 2 ? reader.ReadUtfString() : string.Empty;
+        string encSpoils = reader.Remaining >= 2 ? reader.ReadUtfString() : string.Empty;
+
+        void AppendContainer(int[] ids, string sourceName, string enchantsCsv)
+        {
+            for (int slot = 0; slot < ids.Length; slot++)
+            {
+                int itemId = ids[slot];
+                if (itemId <= 0) continue;
+
+                var parsed = !string.IsNullOrEmpty(enchantsCsv)
+                    ? ItemDataParser.ParseSlot(enchantsCsv, slot)
+                    : null;
+
+                _pendingVaultItems.Add(new VaultItemEntry(
+                    itemId,
+                    sourceName,
+                    parsed?.Rarity ?? ItemRarity.Common,
+                    parsed?.EnchantmentsText ?? string.Empty));
+            }
+        }
+
+        _pendingVaultSlots += containerIds[0].Length;
+        AppendContainer(containerIds[0], "Vault", encVault);
+        AppendContainer(containerIds[1], "Material Storage", string.Empty);
+        AppendContainer(containerIds[2], "Gift Chest", encGift);
+        AppendContainer(containerIds[3], "Potion Storage", string.Empty);
+        AppendContainer(containerIds[4], "Seasonal Spoils", encSpoils);
+
+        if (isLast)
+        {
+            var finished = _pendingVaultItems.ToList();
+            int slots = _pendingVaultSlots;
+            _pendingVaultItems.Clear();
+            _pendingVaultSlots = 0;
+
+            Capture?.Note($"VAULT_SCAN: items={finished.Count}, slots={slots}");
+            _state.UpdateVaultSnapshot(finished, slots);
+        }
     }
 
     private static string CleanRealmDisplayName(string rawRealmName)
@@ -963,7 +1210,17 @@ public class RotmgStreamProcessor
 
         foreach (var s in stats)
         {
-            if (s.StatType == RotmgProtocolConstants.StatCurrFame && s.IntValue > 0)
+            if (s.StatType == 20 && s.IntValue > 0) // ATT total
+            {
+                _localTotalAtt = s.IntValue;
+                _state.UpdateLiveCombatStats(_localTotalAtt, _localTotalDex);
+            }
+            else if (s.StatType == 28 && s.IntValue > 0) // DEX total
+            {
+                _localTotalDex = s.IntValue;
+                _state.UpdateLiveCombatStats(_localTotalAtt, _localTotalDex);
+            }
+            else if (s.StatType == RotmgProtocolConstants.StatCurrFame && s.IntValue > 0)
             {
                 baseFame = s.IntValue;
                 changed = true;

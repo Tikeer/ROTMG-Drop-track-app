@@ -72,6 +72,7 @@ public sealed class ItemSourceService
     private readonly object _cacheLock = new();
     private int _cachedLootCount = -1;
     private int _cachedRunsCount = -1;
+    private int _cachedVaultCount = -1;
     private List<TrophyHallDungeonRow>? _cachedDefaultRows;
 
     public int MappedBaseItemCount => _sourcesByBaseItem.Count;
@@ -102,26 +103,28 @@ public sealed class ItemSourceService
     {
         var loot = state.GetLootSnapshot(DataScope.AllCharacters);
         var runs = state.GetDungeonRunsSnapshot(DataScope.AllCharacters);
+        var vault = state.GetVaultAndGearItemsSnapshot();
         var defaultItems = gameData.GetAllKnownItems()
             .Where(i => i.Quality != DropType.BPs && i.Tier < 0 && !i.IsLegacy && !i.IsReskin)
             .OrderByDescending(i => i.IsShiny)
             .ThenBy(i => i.Name)
             .ToList();
 
-        var rows = BuildTrophyHall(defaultItems, loot, runs, gameData);
+        var rows = BuildTrophyHall(defaultItems, loot, runs, gameData, vault);
         lock (_cacheLock)
         {
             _cachedLootCount = loot.Count;
             _cachedRunsCount = runs.Count;
+            _cachedVaultCount = vault.Count;
             _cachedDefaultRows = rows;
         }
     }
 
-    public bool TryGetCachedDefaultTrophyHall(int lootCount, int runsCount, out List<TrophyHallDungeonRow> rows)
+    public bool TryGetCachedDefaultTrophyHall(int lootCount, int runsCount, int vaultCount, out List<TrophyHallDungeonRow> rows)
     {
         lock (_cacheLock)
         {
-            if (_cachedDefaultRows != null && _cachedLootCount == lootCount && _cachedRunsCount == runsCount)
+            if (_cachedDefaultRows != null && _cachedLootCount == lootCount && _cachedRunsCount == runsCount && _cachedVaultCount == vaultCount)
             {
                 rows = _cachedDefaultRows;
                 return true;
@@ -131,12 +134,13 @@ public sealed class ItemSourceService
         return false;
     }
 
-    public void UpdateCachedDefaultTrophyHall(int lootCount, int runsCount, List<TrophyHallDungeonRow> rows)
+    public void UpdateCachedDefaultTrophyHall(int lootCount, int runsCount, int vaultCount, List<TrophyHallDungeonRow> rows)
     {
         lock (_cacheLock)
         {
             _cachedLootCount = lootCount;
             _cachedRunsCount = runsCount;
+            _cachedVaultCount = vaultCount;
             _cachedDefaultRows = rows;
         }
     }
@@ -284,7 +288,8 @@ public sealed class ItemSourceService
         IEnumerable<ItemMetadata> filteredItems,
         IReadOnlyList<LootDropRecord> scopedLoot,
         IReadOnlyList<DungeonRunRecord> scopedRuns,
-        GameDataService gameData)
+        GameDataService gameData,
+        IReadOnlyList<VaultItemEntry>? vaultItems = null)
     {
         var ownedById = new Dictionary<int, OwnedAggregate>();
         var overlayByBaseName = new Dictionary<string, List<ItemSourceRef>>(StringComparer.OrdinalIgnoreCase);
@@ -327,6 +332,28 @@ public sealed class ItemSourceService
                     if (!list.Any(x => string.Equals(x.Dungeon, dName, StringComparison.OrdinalIgnoreCase)))
                         list.Add(new ItemSourceRef(dName, bName, isSt));
                 }
+            }
+        }
+
+        // Auto-fill owned status from scanned Vault / Gift / Spoils / Equipped Gear (does not modify drop history)
+        if (vaultItems != null)
+        {
+            foreach (var v in vaultItems)
+            {
+                if (v.ItemId <= 0) continue;
+                if (!ownedById.TryGetValue(v.ItemId, out var agg))
+                {
+                    agg = new OwnedAggregate();
+                    ownedById[v.ItemId] = agg;
+                }
+
+                if (agg.Count == 0)
+                    agg.Count = 1;
+                if (v.Rarity > agg.BestRarity)
+                    agg.BestRarity = v.Rarity;
+                int rIdx = Math.Clamp((int)v.Rarity, 0, 4);
+                if (agg.RarityCounts[rIdx] == 0)
+                    agg.RarityCounts[rIdx] = 1;
             }
         }
 

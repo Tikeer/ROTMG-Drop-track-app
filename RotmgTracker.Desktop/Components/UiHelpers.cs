@@ -105,7 +105,8 @@ public static class UiHelpers
         int minWeaponArmorTier = 12,
         int minAbilityRingTier = 6,
         bool includeLegacy = false,
-        bool includeReskins = false)
+        bool includeReskins = false,
+        IEnumerable<int>? extraOwnedItemIds = null)
     {
         var eligible = catalogItems
             .Where(i => MatchesCollectionBaseFilter(i, includeTiered, minWeaponArmorTier, minAbilityRingTier, includeLegacy, includeReskins))
@@ -115,6 +116,14 @@ public static class UiHelpers
             .Where(l => l.ItemId > 0)
             .Select(l => l.ItemId)
             .ToHashSet();
+
+        if (extraOwnedItemIds != null)
+        {
+            foreach (int id in extraOwnedItemIds)
+            {
+                if (id > 0) ownedIds.Add(id);
+            }
+        }
 
         int owned = eligible.Count(i => ownedIds.Contains(i.ItemId));
         int total = eligible.Count;

@@ -9,14 +9,16 @@ using System.Collections.Concurrent;
 
 namespace RotmgTrackerV1.Core.Services;
 
-public enum LiveFeedEventKind
+    public enum LiveFeedEventKind
 {
     EnteredDungeon,
     EnteredRealm,
     EnteredNexus,
     BossDefeated,
     DungeonCompleted,
-    CharacterDied
+    CharacterDied,
+    OryxEvent,
+    VaultScanned
 }
 
 public sealed record LiveFeedEvent(
@@ -49,7 +51,9 @@ public class TrackerSaveData
 public partial class TrackerStateService
 {
     private readonly string _dbFilePath;
+    private readonly string _vaultFilePath;
     private readonly object _stateLock = new();
+    private VaultSnapshot _vaultSnapshot = new();
     private bool _legacyCountersRestored;
     private int _saveRequested;
     private int _saveWorkerActive;
@@ -76,6 +80,9 @@ public partial class TrackerStateService
     public string CurrentDungeonName { get; private set; } = "Nexus";
     public double CurrentDungeonGraves { get; private set; } = 0.0;
     public int CurrentDungeonPortalType { get; private set; } = 0;
+    public int ActivePlayerAtt { get; private set; } = 50;
+    public int ActivePlayerDex { get; private set; } = 50;
+    public bool HasLiveCombatStats { get; private set; }
     public bool IsInRealm { get; private set; }
     public string CurrentRealmName { get; private set; } = string.Empty;
     public int RealmScoreCurrent { get; private set; }
@@ -94,6 +101,7 @@ public partial class TrackerStateService
     public ConcurrentDictionary<int, PlayerDpsEntry> CurrentDungeonPlayers { get; } = new();
 
     public event Action? OnStateChanged;
+    public event Action<string>? OnDropAlert; // "dream" | "white"
 
     [JsonIgnore]
     public CharacterSession ActiveCharacter
@@ -124,6 +132,8 @@ public partial class TrackerStateService
 
         Directory.CreateDirectory(appDataDir);
         _dbFilePath = Path.Combine(appDataDir, "rotmg_tracker.db");
+        _vaultFilePath = Path.Combine(appDataDir, "vault_snapshot.json");
+        LoadVaultSnapshot();
     }
 
     private bool _initialized;
@@ -544,6 +554,7 @@ public partial class TrackerStateService
         Data.LootHistory.Insert(0, record);
         RecalculateCharacterDrops(current);
 
+        bool matchedDreamSet = false;
         foreach (var wish in Data.Wishlist.Where(w => !w.IsCompleted))
         {
             if ((wish.ItemId > 0 && wish.ItemId == itemId) ||
@@ -553,12 +564,30 @@ public partial class TrackerStateService
                 {
                     wish.IsCompleted = true;
                     wish.CompletedAt = DateTime.Now;
+                    matchedDreamSet = true;
                 }
             }
         }
 
+        string? alertKind = null;
+        if (matchedDreamSet)
+        {
+            alertKind = "dream";
+        }
+        else if (physicalBag == BagType.WhiteBag ||
+                 bagQuality is DropType.RegularWhite or DropType.LegendaryWhite or DropType.EventWhite or DropType.Shiny or DropType.Shivine)
+        {
+            alertKind = "white";
+        }
+
         SaveAsync();
         NotifyStateChanged();
+
+        if (alertKind != null)
+        {
+            string kindToFire = alertKind;
+            _ = Task.Run(() => OnDropAlert?.Invoke(kindToFire));
+        }
     }
             
     // Korekta rarity już zapisanego dropu, gdy dane enchantów dojdą po spawnie worka
@@ -1207,6 +1236,131 @@ public partial class TrackerStateService
         NotifyStateChanged();
     }
 
+    public void RecordOryxEvent(string title, string subtitle, string bossName = "")
+    {
+        if (string.IsNullOrWhiteSpace(title)) return;
+
+        using (LockState())
+        {
+            AddSessionEventLocked(new LiveFeedEvent(
+                Id: Guid.NewGuid(),
+                Timestamp: DateTime.Now,
+                Kind: LiveFeedEventKind.OryxEvent,
+                Title: title.Trim(),
+                Subtitle: subtitle.Trim(),
+                DungeonName: CurrentDungeonName,
+                PortalObjectType: CurrentDungeonPortalType,
+                BossName: bossName.Trim()));
+        }
+
+        NotifyStateChanged();
+    }
+
+    public VaultSnapshot GetVaultSnapshot()
+    {
+        using var guard = LockState();
+        return new VaultSnapshot
+        {
+            ScannedAt = _vaultSnapshot.ScannedAt,
+            VaultSlotCount = _vaultSnapshot.VaultSlotCount,
+            Items = _vaultSnapshot.Items.ToList()
+        };
+    }
+
+    /// <summary>
+    /// Returns all items stored in the last scanned Vault (Vault / Gift / Spoils / Potions / Materials)
+    /// plus equipment currently worn by all live characters. Used for Account Search and Collection auto-fill.
+    /// </summary>
+    public List<VaultItemEntry> GetVaultAndGearItemsSnapshot()
+    {
+        using var guard = LockState();
+        var list = new List<VaultItemEntry>(_vaultSnapshot.Items.Count + Data.ActiveCharacters.Count * 4);
+        list.AddRange(_vaultSnapshot.Items);
+
+        foreach (var ch in Data.ActiveCharacters)
+        {
+            if (ch.EquipmentIds is not { Length: >= 4 }) continue;
+            for (int slot = 0; slot < 4; slot++)
+            {
+                int id = ch.EquipmentIds[slot];
+                if (id <= 0) continue;
+                var rar = ch.EquipmentRarities is { Length: > 0 } && slot < ch.EquipmentRarities.Length
+                    ? (ItemRarity)Math.Clamp(ch.EquipmentRarities[slot], 0, 4)
+                    : ItemRarity.Common;
+                string ench = ch.EquipmentEnchants is { Length: > 0 } && slot < ch.EquipmentEnchants.Length
+                    ? ch.EquipmentEnchants[slot]
+                    : string.Empty;
+                list.Add(new VaultItemEntry(id, $"Equipped: {ch.FormattedTitle}", rar, ench));
+            }
+        }
+        return list;
+    }
+
+    public void UpdateVaultSnapshot(List<VaultItemEntry> items, int vaultSlotCount)
+    {
+        DateTime now = DateTime.Now;
+        bool shouldAddFeedTile;
+        VaultSnapshot toSave;
+
+        using (LockState())
+        {
+            // Avoid spamming Live Feed when moving single items back and forth in Vault (throttle tile to 30s)
+            shouldAddFeedTile = !_vaultSnapshot.ScannedAt.HasValue ||
+                                (now - _vaultSnapshot.ScannedAt.Value).TotalSeconds >= 30;
+
+            _vaultSnapshot = new VaultSnapshot
+            {
+                ScannedAt = now,
+                VaultSlotCount = vaultSlotCount,
+                Items = items.ToList()
+            };
+
+            if (shouldAddFeedTile)
+            {
+                int distinct = items.Select(i => i.ItemId).Distinct().Count();
+                AddSessionEventLocked(new LiveFeedEvent(
+                    Id: Guid.NewGuid(),
+                    Timestamp: now,
+                    Kind: LiveFeedEventKind.VaultScanned,
+                    Title: $"Vault Scanned — {items.Count} items ({distinct} unique)",
+                    Subtitle: "Synced to Item Collection & Account Search",
+                    DungeonName: "Vault"));
+            }
+
+            toSave = new VaultSnapshot
+            {
+                ScannedAt = _vaultSnapshot.ScannedAt,
+                VaultSlotCount = _vaultSnapshot.VaultSlotCount,
+                Items = _vaultSnapshot.Items.ToList()
+            };
+        }
+
+        SaveVaultSnapshot(toSave);
+        NotifyStateChanged();
+    }
+
+    private void LoadVaultSnapshot()
+    {
+        try
+        {
+            if (!File.Exists(_vaultFilePath)) return;
+            var loaded = JsonSerializer.Deserialize<VaultSnapshot>(File.ReadAllText(_vaultFilePath));
+            if (loaded != null)
+                _vaultSnapshot = loaded;
+        }
+        catch { }
+    }
+
+    private void SaveVaultSnapshot(VaultSnapshot snapshot)
+    {
+        try
+        {
+            var json = JsonSerializer.Serialize(snapshot, new JsonSerializerOptions { WriteIndented = false });
+            File.WriteAllText(_vaultFilePath, json);
+        }
+        catch { }
+    }
+
     public void UpdateRealmScore(int currentScore)
     {
         if (currentScore < 0) return;
@@ -1312,6 +1466,18 @@ public partial class TrackerStateService
         }
 
         NotifyStateChanged();
+    }
+
+    public void UpdateLiveCombatStats(int att, int dex)
+    {
+        bool changed = false;
+        using (LockState())
+        {
+            if (att > 0 && ActivePlayerAtt != att) { ActivePlayerAtt = att; changed = true; }
+            if (dex > 0 && ActivePlayerDex != dex) { ActivePlayerDex = dex; changed = true; }
+            if (!HasLiveCombatStats && (att > 0 || dex > 0)) { HasLiveCombatStats = true; changed = true; }
+        }
+        if (changed) NotifyStateChanged();
     }
 
     public void RecordPlayerDamage(int objectId, string playerName, RotmgClass charClass, int damage)

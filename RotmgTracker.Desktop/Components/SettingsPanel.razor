@@ -2,6 +2,7 @@
 @inject RotmgSnifferService Sniffer
 @inject GameDataService GameData
 @inject UiSettings UiSettings
+@inject IJSRuntime JS
 
 <div class="section-header" style="margin-bottom: 10px;">
     <h2>Settings</h2>
@@ -166,6 +167,56 @@ else
                     </button>
                 }
             </div>
+        </div>
+    </div>
+
+    <!-- SOUND ALERTS & VAULT COLLECTION SYNC -->
+    <div class="settings-card">
+        <h3 class="settings-card-title">Alerts &amp; Vault Sync</h3>
+
+        <div class="settings-row">
+            <div class="settings-row-info">
+                <div class="settings-row-label">White Bag / Shiny Drop Sound</div>
+                <div class="settings-row-desc">Play a subtle chime whenever a White Bag, Shiny, or Shivine item drops in-game.</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <button type="button" class="btn btn-sm" @onclick='() => TestSound("white")'>Test</button>
+                <label class="checkbox-label">
+                    <input type="checkbox"
+                           checked="@UiSettings.SoundOnWhiteBag"
+                           @onchange="e => UiSettings.SoundOnWhiteBag = e.Value is true" />
+                    Enabled
+                </label>
+            </div>
+        </div>
+
+        <div class="settings-row">
+            <div class="settings-row-info">
+                <div class="settings-row-label">Dream Set Drop Fanfare</div>
+                <div class="settings-row-desc">Play a special celebratory chime when an item matching your Dream Set drops.</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <button type="button" class="btn btn-sm" @onclick='() => TestSound("dream")'>Test</button>
+                <label class="checkbox-label">
+                    <input type="checkbox"
+                           checked="@UiSettings.SoundOnDreamSet"
+                           @onchange="e => UiSettings.SoundOnDreamSet = e.Value is true" />
+                    Enabled
+                </label>
+            </div>
+        </div>
+
+        <div class="settings-row">
+            <div class="settings-row-info">
+                <div class="settings-row-label">Auto-Fill Item Collection from Vault Scan</div>
+                <div class="settings-row-desc">When you enter your Vault in-game, scanned Vault / Gift / Spoils items (and live character gear) automatically mark matching entries as owned in Item Collection without altering drop counters.</div>
+            </div>
+            <label class="checkbox-label">
+                <input type="checkbox"
+                       checked="@UiSettings.IncludeVaultInCollection"
+                       @onchange="e => UiSettings.IncludeVaultInCollection = e.Value is true" />
+                Enabled
+            </label>
         </div>
     </div>
 
@@ -381,6 +432,11 @@ else
     private void OnDebugModeChanged(ChangeEventArgs e)
     {
         UiSettings.DebugMode = e.Value is true;
+    }
+
+    private void TestSound(string kind)
+    {
+        _ = JS.InvokeVoidAsync("rotmgPlayAlert", kind);
     }
 
     private void SimulateBossDps()

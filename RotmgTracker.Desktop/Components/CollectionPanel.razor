@@ -4,10 +4,16 @@
 @inject GameDataService GameData
 @inject ItemSourceService ItemSources
 @inject ContextMenuService ContextMenu
+@inject UiSettings UiSettings
 @inject IJSRuntime JS
 
+@{
+    var vaultSnap = State.GetVaultSnapshot();
+    var vaultAndGear = State.GetVaultAndGearItemsSnapshot();
+}
+
 <div class="section-header">
-    <h2>Item Collection — Trophy Hall</h2>
+    <h2>@(ViewMode == "VAULT" ? "Account Search — Vault & Gear" : "Item Collection — Trophy Hall")</h2>
     <div style="display: flex; gap: 8px; align-items: center;">
         <button type="button"
                 class="btn btn-sm @(ViewMode == "TROPHY" ? "btn-primary" : "")"
@@ -15,6 +21,9 @@
         <button type="button"
                 class="btn btn-sm @(ViewMode == "GRID" ? "btn-primary" : "")"
                 @onclick='() => SetViewMode("GRID")'>Flat Grid</button>
+        <button type="button"
+                class="btn btn-sm @(ViewMode == "VAULT" ? "btn-primary" : "")"
+                @onclick='() => SetViewMode("VAULT")'>Vault &amp; Gear (@vaultAndGear.Count)</button>
     </div>
 </div>
 
@@ -116,7 +125,100 @@
     </div>
 </div>
 
-@if (ViewMode == "TROPHY")
+@if (ViewMode == "VAULT")
+{
+    var vq = CollectionSearch.Trim();
+    var filteredVault = vaultAndGear
+        .Where(v =>
+            (_vaultSourceFilter == "ALL" ||
+             (_vaultSourceFilter == "EQUIPPED" ? v.Source.StartsWith("Equipped:", StringComparison.OrdinalIgnoreCase)
+              : string.Equals(v.Source, _vaultSourceFilter, StringComparison.OrdinalIgnoreCase))))
+        .Select(v => new
+        {
+            Entry = v,
+            Meta = GameData.TryGetItem(v.ItemId, out var m) ? m : null
+        })
+        .Where(x => x.Meta != null && (string.IsNullOrEmpty(vq) ||
+            x.Meta.Name.Contains(vq, StringComparison.OrdinalIgnoreCase) ||
+            x.Entry.Source.Contains(vq, StringComparison.OrdinalIgnoreCase)))
+        .GroupBy(x => (x.Entry.ItemId, x.Entry.Source, x.Entry.Rarity, x.Entry.Enchantments))
+        .Select(g => new
+        {
+            Meta = g.First().Meta!,
+            Entry = g.First().Entry,
+            Count = g.Count()
+        })
+        .OrderByDescending(x => x.Meta.IsShiny)
+        .ThenByDescending(x => x.Entry.Rarity)
+        .ThenBy(x => x.Entry.Source, StringComparer.OrdinalIgnoreCase)
+        .ThenBy(x => x.Meta.Name, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    <div class="vault-filter-bar">
+        <div class="dream-slot-tabs">
+            @foreach (var tab in VaultSourceTabs)
+            {
+                <button type="button"
+                        class="dream-slot-btn @(_vaultSourceFilter == tab.Key ? "active" : "")"
+                        @onclick="() => _vaultSourceFilter = tab.Key">
+                    <span>@tab.Label</span>
+                </button>
+            }
+        </div>
+        <span style="font-size: 0.78rem; color: var(--text-muted); margin-left: auto;">
+            @if (vaultSnap.ScannedAt.HasValue)
+            {
+                <span>Last Vault scan: <strong>@vaultSnap.ScannedAt.Value.ToString("yyyy-MM-dd HH:mm")</strong> • @filteredVault.Sum(x => x.Count) shown</span>
+            }
+            else
+            {
+                <span>Enter your Vault in-game with the sniffer running to scan all chests &amp; auto-fill Collection</span>
+            }
+        </span>
+    </div>
+
+    @if (filteredVault.Count == 0)
+    {
+        <div class="empty-state">
+            @(vaultAndGear.Count == 0
+                ? "No Vault or character gear scanned yet. Visit your Vault in-game with the sniffer running!"
+                : "No Vault or equipped items match your search.")
+        </div>
+    }
+    else
+    {
+        <div class="vault-search-grid">
+            @foreach (var item in filteredVault.Take(400))
+            {
+                <div class="vault-item-card"
+                     style="border-left: 3px solid @UiHelpers.GetRarityBorderColor(item.Entry.Rarity, item.Meta.IsShiny);"
+                     @oncontextmenu="e => OpenVaultItemContextMenu(item.Meta, item.Entry, e)"
+                     @oncontextmenu:preventDefault="true"
+                     @oncontextmenu:stopPropagation="true">
+                    <ItemSprite ItemId="item.Meta.ItemId"
+                                ItemName="@item.Meta.Name"
+                                Rarity="item.Entry.Rarity"
+                                IsShiny="item.Meta.IsShiny"
+                                DropQuality="item.Meta.Quality"
+                                Enchantments="@item.Entry.Enchantments"
+                                ExtraMeta="@item.Entry.Source"
+                                Size="34" />
+                    <div class="vault-item-meta">
+                        <strong class="vault-item-name" style="color: @(item.Meta.IsShiny ? "#f472b6" : "var(--text-primary)");" title="@item.Meta.Name">
+                            @item.Meta.Name
+                        </strong>
+                        <span class="vault-item-loc">@item.Entry.Source</span>
+                    </div>
+                    @if (item.Count > 1)
+                    {
+                        <span class="badge-nossnl badge-readonly">x@item.Count</span>
+                    }
+                </div>
+            }
+        </div>
+    }
+}
+else if (ViewMode == "TROPHY")
 {
     if (_renderedRows.Count == 0 && _tieredSection == null && _uncategorizedRow == null)
     {
@@ -771,8 +873,11 @@ else
         Guid activeId = State.ActiveCharacter.Id;
         int totalLoot = State.Data.LootHistory.Count;
         int totalRuns = State.Data.DungeonRuns.Count;
+        bool useVault = UiSettings.IncludeVaultInCollection && _scope == DataScope.AllCharacters;
+        var vaultEntries = useVault ? State.GetVaultAndGearItemsSnapshot() : null;
+        int vaultCount = vaultEntries?.Count ?? 0;
         int atlasRev = Sprites.Revision;
-        string key = $"{ViewMode}|{SortMode}|{_scope}|{activeId}|{CollectionSearch}|{CollectionCategoryFilter}|{CollectionOwnershipFilter}|{IncludeLegacy}|{IncludeReskins}|{CollectionIncludeTiered}|{MinWeaponArmorTier}|{MinAbilityRingTier}|{totalLoot}|{totalRuns}|{atlasRev}";
+        string key = $"{ViewMode}|{SortMode}|{_scope}|{activeId}|{CollectionSearch}|{CollectionCategoryFilter}|{CollectionOwnershipFilter}|{IncludeLegacy}|{IncludeReskins}|{CollectionIncludeTiered}|{MinWeaponArmorTier}|{MinAbilityRingTier}|{totalLoot}|{totalRuns}|{vaultCount}|{useVault}|{atlasRev}";
 
         if (key == _lastCacheKey)
             return;
@@ -805,10 +910,11 @@ else
         var loot = State.GetLootSnapshot(_scope);
         var runs = State.GetDungeonRunsSnapshot(_scope);
         _runsCount = runs.Count;
-        var ownedStatsById = BuildOwnedStatsById(loot);
+        var ownedStatsById = BuildOwnedStatsById(loot, vaultEntries);
 
         _overallProgress = UiHelpers.ComputeCollectionProgress(
-            allKnown, loot, CollectionIncludeTiered, MinWeaponArmorTier, MinAbilityRingTier, IncludeLegacy, IncludeReskins);
+            allKnown, loot, CollectionIncludeTiered, MinWeaponArmorTier, MinAbilityRingTier, IncludeLegacy, IncludeReskins,
+            vaultEntries?.Select(v => v.ItemId));
 
         if (ViewMode == "TROPHY")
         {
@@ -821,23 +927,23 @@ else
                 && !IncludeReskins
                 && !CollectionIncludeTiered;
 
-            if (isDefaultUnfiltered && ItemSources.TryGetCachedDefaultTrophyHall(loot.Count, runs.Count, out var cached))
+            if (isDefaultUnfiltered && ItemSources.TryGetCachedDefaultTrophyHall(loot.Count, runs.Count, vaultCount, out var cached))
             {
                 rawRows = cached;
                 _tieredSection = null;
             }
             else
             {
-                var baseFilteredItems = GetFilteredCollectionItems(allKnown, loot, applySearch: false).ToList();
+                var baseFilteredItems = GetFilteredCollectionItems(allKnown, loot, vaultEntries, applySearch: false).ToList();
                 var tieredItems = baseFilteredItems.Where(i => i.Tier > 0).ToList();
                 var nonTieredItems = baseFilteredItems.Where(i => i.Tier < 0).ToList();
 
                 // Build dedicated Tiered Equipment tile in Trophy Hall instead of dumping into Other / Uncategorized
                 _tieredSection = BuildTieredSection(tieredItems, ownedStatsById, CollectionSearch.Trim());
 
-                rawRows = ItemSources.BuildTrophyHall(nonTieredItems, loot, runs, GameData);
+                rawRows = ItemSources.BuildTrophyHall(nonTieredItems, loot, runs, GameData, vaultEntries);
                 if (isDefaultUnfiltered)
-                    ItemSources.UpdateCachedDefaultTrophyHall(loot.Count, runs.Count, rawRows);
+                    ItemSources.UpdateCachedDefaultTrophyHall(loot.Count, runs.Count, vaultCount, rawRows);
             }
 
             string q = CollectionSearch.Trim();
@@ -981,9 +1087,9 @@ else
             _ownedInView = distinctShownIds.Count(id => ownedStatsById.ContainsKey(id));
             _flatChunks = new();
         }
-        else
+        else if (ViewMode == "GRID")
         {
-            var baseFilteredItems = GetFilteredCollectionItems(allKnown, loot, applySearch: true).ToList();
+            var baseFilteredItems = GetFilteredCollectionItems(allKnown, loot, vaultEntries, applySearch: true).ToList();
             _renderedRows = new();
             _forgeRow = null;
             _tieredSection = null;
@@ -1152,7 +1258,9 @@ else
         public readonly int[] RarityCounts = new int[5];
     }
 
-    private static Dictionary<int, OwnedStats> BuildOwnedStatsById(IReadOnlyList<LootDropRecord> loot)
+    private static Dictionary<int, OwnedStats> BuildOwnedStatsById(
+        IReadOnlyList<LootDropRecord> loot,
+        IReadOnlyList<VaultItemEntry>? vaultEntries = null)
     {
         var dict = new Dictionary<int, OwnedStats>();
         foreach (var l in loot)
@@ -1168,12 +1276,60 @@ else
             if (l.RarityScore > prev.BestScore) prev.BestScore = l.RarityScore;
             prev.RarityCounts[Math.Clamp((int)l.Rarity, 0, 4)]++;
         }
+
+        if (vaultEntries != null)
+        {
+            foreach (var v in vaultEntries)
+            {
+                if (v.ItemId <= 0) continue;
+                if (!dict.TryGetValue(v.ItemId, out var prev))
+                {
+                    prev = new OwnedStats();
+                    dict[v.ItemId] = prev;
+                }
+                if (prev.Count == 0) prev.Count = 1;
+                if (v.Rarity > prev.BestRarity) prev.BestRarity = v.Rarity;
+                int rIdx = Math.Clamp((int)v.Rarity, 0, 4);
+                if (prev.RarityCounts[rIdx] == 0) prev.RarityCounts[rIdx] = 1;
+            }
+        }
         return dict;
+    }
+
+    private string _vaultSourceFilter = "ALL";
+    private static readonly (string Key, string Label)[] VaultSourceTabs =
+    [
+        ("ALL", "All"),
+        ("Vault", "Vault"),
+        ("Gift Chest", "Gift Chest"),
+        ("Seasonal Spoils", "Spoils"),
+        ("Potion Storage", "Potions"),
+        ("Material Storage", "Materials"),
+        ("EQUIPPED", "Equipped")
+    ];
+
+    private void OpenVaultItemContextMenu(ItemMetadata meta, VaultItemEntry entry, MouseEventArgs e)
+    {
+        string dungeon = ItemSources.GetPrimaryDungeonForItem(meta.Name) ?? "Any Dungeon";
+        var addChildren = State.DreamSetFolders.Select(folder =>
+        {
+            string f = folder;
+            return ContextMenuItem.ActionItem(f, () =>
+                State.AddWishlistTarget(meta.Name, dungeon, entry.Rarity, meta.IsShiny, 0.01, meta.ItemId, f));
+        }).ToList();
+
+        ContextMenu.Show(e.ClientX, e.ClientY,
+        [
+            ContextMenuItem.Header($"{meta.Name} ({entry.Source})"),
+            ContextMenuItem.Submenu("Add to Dream Set", addChildren),
+            ContextMenuItem.ActionItem("Copy Item Name", () => _ = JS.InvokeVoidAsync("rotmgCopyText", meta.Name))
+        ]);
     }
 
     private IEnumerable<ItemMetadata> GetFilteredCollectionItems(
         IReadOnlyCollection<ItemMetadata> allKnown,
         IReadOnlyList<LootDropRecord> loot,
+        IReadOnlyList<VaultItemEntry>? vaultEntries = null,
         bool applySearch = true)
     {
         var items = allKnown.Where(i => UiHelpers.MatchesCollectionBaseFilter(
@@ -1203,6 +1359,12 @@ else
                 .Where(l => l.ItemId > 0)
                 .Select(l => l.ItemId)
                 .ToHashSet();
+
+            if (vaultEntries != null)
+            {
+                foreach (var v in vaultEntries)
+                    if (v.ItemId > 0) ownedIds.Add(v.ItemId);
+            }
 
             if (CollectionOwnershipFilter == "OWNED")
                 items = items.Where(i => ownedIds.Contains(i.ItemId));

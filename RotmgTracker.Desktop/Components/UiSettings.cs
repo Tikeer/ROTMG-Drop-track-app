@@ -25,6 +25,9 @@ public class UiSettings
     private readonly string _path;
     private bool _showLegacyOpenings;
     private bool _debugMode;
+    private bool _soundOnWhiteBag = true;
+    private bool _soundOnDreamSet = true;
+    private bool _includeVaultInCollection = true;
     private string _theme = "dark";
     private string _seasonEndDate = string.Empty;
     private string _passEndDate = string.Empty;
@@ -73,6 +76,63 @@ public class UiSettings
                 if (_debugMode != value)
                 {
                     _debugMode = value;
+                    Save();
+                    changed = true;
+                }
+            }
+            if (changed) Changed?.Invoke();
+        }
+    }
+
+    public bool SoundOnWhiteBag
+    {
+        get { lock (_sync) return _soundOnWhiteBag; }
+        set
+        {
+            bool changed = false;
+            lock (_sync)
+            {
+                if (_soundOnWhiteBag != value)
+                {
+                    _soundOnWhiteBag = value;
+                    Save();
+                    changed = true;
+                }
+            }
+            if (changed) Changed?.Invoke();
+        }
+    }
+
+    public bool SoundOnDreamSet
+    {
+        get { lock (_sync) return _soundOnDreamSet; }
+        set
+        {
+            bool changed = false;
+            lock (_sync)
+            {
+                if (_soundOnDreamSet != value)
+                {
+                    _soundOnDreamSet = value;
+                    Save();
+                    changed = true;
+                }
+            }
+            if (changed) Changed?.Invoke();
+        }
+    }
+
+    public bool IncludeVaultInCollection
+    {
+        get { lock (_sync) return _includeVaultInCollection; }
+        set
+        {
+            bool changed = false;
+            lock (_sync)
+            {
+                if (_includeVaultInCollection != value)
+                {
+                    _includeVaultInCollection = value;
                     Save();
                     changed = true;
                 }
@@ -240,6 +300,18 @@ public class UiSettings
                 (d.ValueKind == JsonValueKind.True || d.ValueKind == JsonValueKind.False))
                 _debugMode = d.GetBoolean();
 
+            if (root.TryGetProperty("SoundOnWhiteBag", out var sw) &&
+                (sw.ValueKind == JsonValueKind.True || sw.ValueKind == JsonValueKind.False))
+                _soundOnWhiteBag = sw.GetBoolean();
+
+            if (root.TryGetProperty("SoundOnDreamSet", out var sd) &&
+                (sd.ValueKind == JsonValueKind.True || sd.ValueKind == JsonValueKind.False))
+                _soundOnDreamSet = sd.GetBoolean();
+
+            if (root.TryGetProperty("IncludeVaultInCollection", out var iv) &&
+                (iv.ValueKind == JsonValueKind.True || iv.ValueKind == JsonValueKind.False))
+                _includeVaultInCollection = iv.GetBoolean();
+
             if (root.TryGetProperty("Theme", out var th) && th.ValueKind == JsonValueKind.String)
             {
                 string t = (th.GetString() ?? "dark").ToLowerInvariant();
@@ -289,6 +361,9 @@ public class UiSettings
                 {
                     ShowLegacyOpenings = _showLegacyOpenings,
                     DebugMode = _debugMode,
+                    SoundOnWhiteBag = _soundOnWhiteBag,
+                    SoundOnDreamSet = _soundOnDreamSet,
+                    IncludeVaultInCollection = _includeVaultInCollection,
                     Theme = _theme,
                     SeasonEndDate = _seasonEndDate,
                     PassEndDate = _passEndDate,

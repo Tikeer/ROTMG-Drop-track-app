@@ -66,6 +66,155 @@ else
     </div>
 }
 
+<!-- THEORETICAL WEAPON DPS CALCULATOR -->
+@{
+    var activeWeapon = ResolveCalcWeapon();
+    int effAtt = _calcAttOverride ?? State.ActivePlayerAtt;
+    int effDex = _calcDexOverride ?? State.ActivePlayerDex;
+    var dpsResult = activeWeapon != null
+        ? DpsCalculator.CalculateWeaponDps(activeWeapon, effAtt, effDex, _calcTargetDef, _calcDamaging, _calcBerserk, _calcCursed, _calcExposed, _calcArmorBroken)
+        : new DpsResult(0, 0, 0, _calcTargetDef);
+    var dpsCurve = activeWeapon != null && activeWeapon.MaxDamage > 0
+        ? DpsCalculator.BuildDpsCurve(activeWeapon, effAtt, effDex, _calcDamaging, _calcBerserk, _calcCursed, _calcExposed, _calcArmorBroken)
+        : new List<(int Def, double Dps)>();
+    var weaponSuggestions = GetWeaponSuggestions();
+}
+
+<div class="dps-calc-card">
+    <div class="dps-calc-header">
+        <button type="button" class="daily-quests-toggle" @onclick="() => _calcExpanded = !_calcExpanded">
+            <span class="dq-chevron">@(_calcExpanded ? "▼" : "▶")</span>
+            <UiIcon Name="sword" Size="14" />
+            <span>Theoretical Weapon DPS Calculator</span>
+            @if (activeWeapon != null && activeWeapon.MaxDamage > 0)
+            {
+                <span class="dps-calc-summary-pill">
+                    @activeWeapon.Name • <strong>@Math.Round(dpsResult.Dps).ToString("N0") DPS</strong> @@ @_calcTargetDef DEF
+                </span>
+            }
+        </button>
+
+        @if (_calcSelectedWeaponId.HasValue || _calcAttOverride.HasValue || _calcDexOverride.HasValue)
+        {
+            <button type="button" class="btn btn-sm" @onclick="ResetCalcToEquipped">Use Equipped</button>
+        }
+    </div>
+
+    @if (_calcExpanded)
+    {
+        <div class="dps-calc-body">
+            <div class="dps-calc-controls">
+                <div class="dps-calc-weapon-picker">
+                    @if (activeWeapon != null)
+                    {
+                        <ItemSprite ItemId="activeWeapon.ItemId" ItemName="@activeWeapon.Name" IsShiny="activeWeapon.IsShiny" Size="34" />
+                    }
+                    <div class="autocomplete-host" style="flex: 1; min-width: 180px;">
+                        <input class="input"
+                               style="width: 100%;"
+                               placeholder="@(activeWeapon?.Name ?? "Search weapon...")"
+                               value="@_calcWeaponSearch"
+                               @oninput="OnCalcWeaponInput"
+                               @onfocus="() => _showWeaponMenu = true" />
+                        @if (_showWeaponMenu && weaponSuggestions.Count > 0)
+                        {
+                            <div class="dropdown-backdrop" @onclick="() => _showWeaponMenu = false"></div>
+                            <div class="autocomplete-menu">
+                                @foreach (var w in weaponSuggestions)
+                                {
+                                    <button type="button" class="autocomplete-option" @onclick="() => PickCalcWeapon(w)">
+                                        <GameSprite ItemId="w.ItemId" Size="20" />
+                                        <span style="font-weight: 600; flex: 1; text-align: left;">@w.Name</span>
+                                        <span style="font-size: 0.72rem; color: var(--text-muted);">@w.MinDamage–@w.MaxDamage ×@w.NumProjectiles</span>
+                                    </button>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="dps-calc-stat-row">
+                    <label class="dps-stat-input">
+                        <span>ATT @(State.HasLiveCombatStats && !_calcAttOverride.HasValue ? "(live)" : "")</span>
+                        <input class="input" type="number" min="0" max="200" value="@effAtt" @onchange="OnAttChanged" />
+                    </label>
+                    <label class="dps-stat-input">
+                        <span>DEX @(State.HasLiveCombatStats && !_calcDexOverride.HasValue ? "(live)" : "")</span>
+                        <input class="input" type="number" min="0" max="200" value="@effDex" @onchange="OnDexChanged" />
+                    </label>
+                    <label class="dps-stat-input" style="flex: 1; min-width: 150px;">
+                        <span>Target DEF: <strong>@_calcTargetDef</strong></span>
+                        <input type="range" min="0" max="100" step="1" @bind="_calcTargetDef" @bind:event="oninput" />
+                    </label>
+                </div>
+
+                <div class="dps-buff-row">
+                    <button type="button" class="dream-slot-btn @(_calcDamaging ? "active" : "")" @onclick="() => _calcDamaging = !_calcDamaging">Damaging (+25%)</button>
+                    <button type="button" class="dream-slot-btn @(_calcBerserk ? "active" : "")" @onclick="() => _calcBerserk = !_calcBerserk">Berserk (+25%)</button>
+                    <button type="button" class="dream-slot-btn @(_calcCursed ? "active" : "")" @onclick="() => _calcCursed = !_calcCursed">Curse (+25%)</button>
+                    <button type="button" class="dream-slot-btn @(_calcExposed ? "active" : "")" @onclick="() => _calcExposed = !_calcExposed">Exposed (-20 DEF)</button>
+                    <button type="button" class="dream-slot-btn @(_calcArmorBroken ? "active" : "")" @onclick="() => _calcArmorBroken = !_calcArmorBroken">Armor Broken</button>
+                </div>
+            </div>
+
+            <div class="dps-calc-output">
+                @if (activeWeapon == null || activeWeapon.MaxDamage <= 0)
+                {
+                    <div class="empty-state" style="padding: 16px;">
+                        Pick any weapon above (or enter Nexus with your character) to compute DPS across 0–100 DEF.
+                    </div>
+                }
+                else
+                {
+                    <div class="dps-calc-kpis">
+                        <div class="dps-kpi">
+                            <span>Est. DPS</span>
+                            <strong style="color: var(--accent-gold); font-size: 1.25rem;">@Math.Round(dpsResult.Dps).ToString("N0")</strong>
+                        </div>
+                        <div class="dps-kpi">
+                            <span>Avg Hit</span>
+                            <strong>@Math.Round(dpsResult.AvgDamagePerHit).ToString("N0") ×@activeWeapon.NumProjectiles</strong>
+                        </div>
+                        <div class="dps-kpi">
+                            <span>Shots / sec</span>
+                            <strong>@dpsResult.ShotsPerSecond.ToString("0.00")</strong>
+                        </div>
+                        <div class="dps-kpi">
+                            <span>Base Dmg</span>
+                            <strong>@activeWeapon.MinDamage–@activeWeapon.MaxDamage@(activeWeapon.ArmorPiercing ? " AP" : "")</strong>
+                        </div>
+                    </div>
+
+                    @if (dpsCurve.Count > 1)
+                    {
+                        double maxDps = Math.Max(1.0, dpsCurve.Max(p => p.Dps));
+                        string pts = string.Join(" ", dpsCurve.Select(p =>
+                        {
+                            double x = 10 + (p.Def / 100.0) * 300.0;
+                            double y = 74 - (p.Dps / maxDps) * 62.0;
+                            return $"{x.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)},{y.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}";
+                        }));
+                        double markerX = 10 + (_calcTargetDef / 100.0) * 300.0;
+                        double markerY = 74 - (dpsResult.Dps / maxDps) * 62.0;
+
+                        <svg class="dps-curve-svg" viewBox="0 0 320 90" preserveAspectRatio="none" aria-label="DPS vs Defense curve">
+                            <line x1="10" y1="74" x2="310" y2="74" stroke="var(--border-subtle)" stroke-width="1" />
+                            <polyline points="@pts" fill="none" stroke="var(--accent-gold)" stroke-width="2.2" stroke-linejoin="round" />
+                            <circle cx="@markerX.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
+                                    cy="@markerY.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)"
+                                    r="4"
+                                    fill="var(--accent-white)" />
+                            <text x="10" y="86" fill="var(--text-muted)" font-size="9">0 DEF</text>
+                            <text x="150" y="86" fill="var(--text-muted)" font-size="9" text-anchor="middle">50 DEF</text>
+                            <text x="310" y="86" fill="var(--text-muted)" font-size="9" text-anchor="end">100 DEF</text>
+                        </svg>
+                    }
+                }
+            </div>
+        </div>
+    }
+</div>
+
 <div class="section-header" style="margin-top: 16px;">
     <h2>Recorded Boss Fights (Combat History)</h2>
     @if (HighlightedSessionId.HasValue)
@@ -148,6 +297,77 @@ else
 
     [Parameter] public Guid? HighlightedSessionId { get; set; }
     [Parameter] public EventCallback<Guid?> HighlightedSessionIdChanged { get; set; }
+
+    private bool _calcExpanded = true;
+    private int? _calcSelectedWeaponId;
+    private string _calcWeaponSearch = "";
+    private bool _showWeaponMenu;
+    private int? _calcAttOverride;
+    private int? _calcDexOverride;
+    private int _calcTargetDef = 40;
+    private bool _calcDamaging;
+    private bool _calcBerserk;
+    private bool _calcCursed;
+    private bool _calcExposed;
+    private bool _calcArmorBroken;
+
+    private ItemMetadata? ResolveCalcWeapon()
+    {
+        if (_calcSelectedWeaponId.HasValue && GameData.TryGetItem(_calcSelectedWeaponId.Value, out var chosen))
+            return chosen;
+
+        int eqId = State.ActiveCharacter.EquipmentIds is { Length: > 0 } ? State.ActiveCharacter.EquipmentIds[0] : 0;
+        if (eqId > 0 && GameData.TryGetItem(eqId, out var equipped) && equipped.MaxDamage > 0)
+            return equipped;
+
+        return GameData.GetAllKnownItems().FirstOrDefault(i => i.IsWeapon && i.MaxDamage > 0 && !i.IsShiny);
+    }
+
+    private List<ItemMetadata> GetWeaponSuggestions()
+    {
+        string q = _calcWeaponSearch.Trim();
+        var weapons = GameData.GetAllKnownItems().Where(i => i.IsWeapon && i.MaxDamage > 0 && !i.IsShiny);
+        if (q.Length > 0)
+            weapons = weapons.Where(w => w.Name.Contains(q, StringComparison.OrdinalIgnoreCase));
+        return weapons
+            .OrderByDescending(w => q.Length > 0 && w.Name.StartsWith(q, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(w => w.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(14)
+            .ToList();
+    }
+
+    private void OnCalcWeaponInput(ChangeEventArgs e)
+    {
+        _calcWeaponSearch = e.Value?.ToString() ?? "";
+        _showWeaponMenu = true;
+    }
+
+    private void PickCalcWeapon(ItemMetadata w)
+    {
+        _calcSelectedWeaponId = w.ItemId;
+        _calcWeaponSearch = w.Name;
+        _showWeaponMenu = false;
+    }
+
+    private void OnAttChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int v))
+            _calcAttOverride = Math.Clamp(v, 0, 200);
+    }
+
+    private void OnDexChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int v))
+            _calcDexOverride = Math.Clamp(v, 0, 200);
+    }
+
+    private void ResetCalcToEquipped()
+    {
+        _calcSelectedWeaponId = null;
+        _calcWeaponSearch = "";
+        _calcAttOverride = null;
+        _calcDexOverride = null;
+    }
 
     private async Task ClearHighlight()
     {

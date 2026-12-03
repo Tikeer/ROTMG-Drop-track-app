@@ -78,17 +78,31 @@ public partial class TrackerStateService
             return result;
         }
 
+        const long MaxImportFileBytes = 25L * 1024 * 1024; // 25 MB safety cap
         string doneFolder = Path.Combine(ImportFolder, "done");
 
         foreach (var path in files)
         {
             try
             {
+                var fi = new FileInfo(path);
+                if (fi.Length > MaxImportFileBytes)
+                {
+                    result.Errors.Add($"{Path.GetFileName(path)}: skipped (exceeds 25 MB safety limit)");
+                    continue;
+                }
+
                 var file = JsonSerializer.Deserialize<HistoryExportFile>(File.ReadAllText(path), TransferJson);
 
                 if (file == null || file.Format != "rotmg-tracker-history" || file.Version != 1)
                 {
                     result.Errors.Add($"{Path.GetFileName(path)}: not a RotMG Tracker history file (wrong format/version)");
+                    continue;
+                }
+
+                if (file.Loot.Count > 250_000 || file.DungeonRuns.Count > 100_000 || file.CombatSessions.Count > 50_000)
+                {
+                    result.Errors.Add($"{Path.GetFileName(path)}: skipped (record count exceeds safety bounds)");
                     continue;
                 }
 

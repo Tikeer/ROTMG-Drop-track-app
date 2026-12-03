@@ -4567,6 +4567,16 @@ input, select { user-select: text; }
     background: rgba(239, 68, 68, 0.08);
 }
 
+.feed-event-card.ev-oryx {
+    border-left-color: #c084fc;
+    background: rgba(192, 132, 252, 0.07);
+}
+
+.feed-event-card.ev-vault {
+    border-left-color: #60a5fa;
+    background: rgba(96, 165, 250, 0.06);
+}
+
 .feed-event-left {
     display: flex;
     align-items: center;
@@ -4601,6 +4611,201 @@ input, select { user-select: text; }
 .feed-event-card.ev-complete .feed-event-tag { color: var(--accent-green); border-color: rgba(34, 197, 94, 0.35); }
 .feed-event-card.ev-boss .feed-event-tag { color: var(--accent-gold); border-color: rgba(245, 158, 11, 0.35); }
 .feed-event-card.ev-death .feed-event-tag { color: #f87171; border-color: rgba(239, 68, 68, 0.4); }
+.feed-event-card.ev-oryx .feed-event-tag { color: #c084fc; border-color: rgba(192, 132, 252, 0.4); }
+.feed-event-card.ev-vault .feed-event-tag { color: #60a5fa; border-color: rgba(96, 165, 250, 0.4); }
+
+/* Account Vault & Gear Search Grid */
+.vault-filter-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.vault-search-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+    gap: 8px;
+}
+
+.vault-item-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 9px;
+    min-width: 0;
+}
+
+.vault-item-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+}
+
+.vault-item-name {
+    font-size: 0.82rem;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.vault-item-loc {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.theme-light .vault-item-card {
+    background: #ffffff;
+    border-color: #e2e8f0;
+}
+
+/* Theoretical Weapon DPS Calculator */
+.dps-calc-card {
+    margin-top: 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 12px 14px;
+}
+
+.dps-calc-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.dps-calc-summary-pill {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--bg-main);
+    border: 1px solid var(--border-subtle);
+    border-radius: 999px;
+    padding: 2px 9px;
+    margin-left: 6px;
+}
+
+.dps-calc-body {
+    display: grid;
+    grid-template-columns: minmax(280px, 1.15fr) minmax(260px, 1fr);
+    gap: 16px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-subtle);
+}
+
+@media (max-width: 900px) {
+    .dps-calc-body {
+        grid-template-columns: 1fr;
+    }
+}
+
+.dps-calc-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.dps-calc-weapon-picker {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.dps-calc-stat-row {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.dps-stat-input {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.dps-stat-input input[type="number"] {
+    width: 78px;
+    padding: 5px 8px;
+    font-size: 0.82rem;
+}
+
+.dps-buff-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.dps-calc-output {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    justify-content: space-between;
+}
+
+.dps-calc-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.dps-kpi {
+    background: var(--bg-main);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
+}
+
+.dps-kpi span {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+}
+
+.dps-kpi strong {
+    font-size: 0.9rem;
+    color: var(--text-primary);
+}
+
+.dps-curve-svg {
+    width: 100%;
+    height: 90px;
+    background: var(--bg-main);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 4px;
+}
+
+.theme-light .dps-calc-card {
+    background: #ffffff;
+    border-color: #e2e8f0;
+}
+
+.theme-light .dps-kpi,
+.theme-light .dps-curve-svg {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+}
 
 .feed-event-title {
     color: var(--text-primary);

@@ -22,7 +22,12 @@ public record ItemMetadata(
     int FameBonus = 0,
     bool IsReskin = false,
     bool IsLegacy = false,
-    string SetName = "")
+    string SetName = "",
+    int MinDamage = 0,
+    int MaxDamage = 0,
+    int NumProjectiles = 1,
+    double RateOfFire = 1.0,
+    bool ArmorPiercing = false)
 {
     public bool IsWeapon => SlotType is 1 or 2 or 3 or 8 or 17 or 24;
     public bool IsArmor => SlotType is 6 or 7 or 14;
@@ -40,7 +45,8 @@ public record EnemyMetadata(
     int MaxHp,
     string TextureFile = "",
     int TextureIndex = 0,
-    string Category = "");   // "", "DungeonBoss", "AdeptEncounter", "VeteranEncounter"
+    string Category = "",   // "", "DungeonBoss", "AdeptEncounter", "VeteranEncounter"
+    int Defense = 0);
 
 public record PortalMetadata(
     int ObjectType,
@@ -198,9 +204,9 @@ public class GameDataService
             "RotmgTracker");
         Directory.CreateDirectory(_appDataDir);
 
-        // Podbicie wersji katalogu itemów (v11: usunięte warianty - Chaos / - Midas / - Jade / - Overcharged + odświeżenie pod S32)
-        _itemCatalogPath = Path.Combine(_appDataDir, "item_catalog_v11.json");
-        _enemyCatalogPath = Path.Combine(_appDataDir, "enemy_catalog_v9.json");
+        // Podbicie wersji katalogu itemów (v12: staty broni MinDamage/MaxDamage/RoF/NumProjectiles/ArmorPiercing) i bossów (v10: Defense)
+        _itemCatalogPath = Path.Combine(_appDataDir, "item_catalog_v12.json");
+        _enemyCatalogPath = Path.Combine(_appDataDir, "enemy_catalog_v10.json");
         _portalCatalogPath = Path.Combine(_appDataDir, "portal_catalog_v4.json");
         _markCatalogPath = Path.Combine(_appDataDir, "mark_catalog_v4.json");
         _lootOnlyCatalogPath = Path.Combine(_appDataDir, "loot_only_catalog_v1.json");
@@ -729,6 +735,8 @@ public class GameDataService
 
         int maxHp = 0;
         int.TryParse(obj.Element("MaxHitPoints")?.Value, out maxHp);
+        int defense = 0;
+        int.TryParse(obj.Element("Defense")?.Value, out defense);
 
         string labels = obj.Element("Labels")?.Value ?? obj.Attribute("labels")?.Value ?? string.Empty;
         var enemyLabels = labels
@@ -766,7 +774,8 @@ public class GameDataService
                 maxHp,
                 texFile,
                 texIndex,
-                category);
+                category,
+                defense);
         }
 
         if (isBoss)
@@ -843,6 +852,46 @@ public class GameDataService
         string forgeTier = ResolveItemForgeTier(forgeEntry, labelTokens);
         DropType quality = DetermineDropQuality(obj, xmlBagType, tier, isShiny, forgeEntry, forgeTier, labelTokens, finalItemName);
 
+        // Parse weapon projectile & rate-of-fire metadata for live own-DPS estimation and Theoretical DPS Calculator
+        int minDmg = 0;
+        int maxDmg = 0;
+        int numProj = int.TryParse(obj.Element("NumProjectiles")?.Value, out int np) && np > 0 ? np : 1;
+        double rof = double.TryParse(obj.Element("RateOfFire")?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double rf) && rf > 0 ? rf : 1.0;
+        bool armorPiercing = false;
+
+        var proj = obj.Element("Projectile");
+        if (proj != null)
+        {
+            if (int.TryParse(proj.Element("MinDamage")?.Value, out int mn)) minDmg = mn;
+            if (int.TryParse(proj.Element("MaxDamage")?.Value, out int mx)) maxDmg = mx;
+            if (maxDmg == 0 && int.TryParse(proj.Element("Damage")?.Value, out int dmg))
+            {
+                minDmg = dmg;
+                maxDmg = dmg;
+            }
+            armorPiercing = proj.Element("ArmorPiercing") != null;
+        }
+
+        // Exalt subattack weapons (e.g. Flails, Spellblades, Longbows) sometimes put NumProjectiles / RateOfFire on Subattack
+        var subAttacks = obj.Elements("Subattack").ToList();
+        if (subAttacks.Count > 0 && proj != null)
+        {
+            int subProjSum = 0;
+            double subRofWeight = 0;
+            foreach (var sa in subAttacks)
+            {
+                int sp = int.TryParse(sa.Attribute("numProjectiles")?.Value ?? sa.Element("NumProjectiles")?.Value, out int snp) && snp > 0 ? snp : 1;
+                double sr = double.TryParse(sa.Attribute("rateOfFire")?.Value ?? sa.Element("RateOfFire")?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double srf) && srf > 0 ? srf : rof;
+                subProjSum += sp;
+                subRofWeight += sp * sr;
+            }
+            if (subProjSum > 0)
+            {
+                numProj = subProjSum;
+                rof = subRofWeight / subProjSum;
+            }
+        }
+
         _items[objectType] = new ItemMetadata(
             objectType,
             finalItemName,
@@ -858,7 +907,12 @@ public class GameDataService
             fameBonus,
             isReskin,
             isLegacy,
-            setName);
+            setName,
+            minDmg,
+            maxDmg,
+            numProj,
+            Math.Round(rof, 3),
+            armorPiercing);
     }
 }
 

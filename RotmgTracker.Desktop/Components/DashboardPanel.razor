@@ -201,9 +201,13 @@ else
                 <div class="feed-event-card @GetEventCssClass(ev.Kind)">
                     <div class="feed-event-left">
                         <span class="feed-event-icon">
-                            @if (ev.Kind == LiveFeedEventKind.BossDefeated && (!string.IsNullOrEmpty(ev.BossName) || ev.BossObjectType > 0))
+                            @if ((ev.Kind == LiveFeedEventKind.BossDefeated || ev.Kind == LiveFeedEventKind.OryxEvent) && (!string.IsNullOrEmpty(ev.BossName) || ev.BossObjectType > 0))
                             {
                                 <GameSprite BossObjectType="ev.BossObjectType" BossName="@ev.BossName" Size="20" Title="@ev.BossName" />
+                            }
+                            else if (ev.Kind == LiveFeedEventKind.OryxEvent)
+                            {
+                                <GameSprite BossName="Oryx the Mad God" Size="20" Title="Oryx the Mad God" />
                             }
                             else if (!string.IsNullOrEmpty(ev.DungeonName))
                             {
@@ -294,6 +298,8 @@ else
         LiveFeedEventKind.DungeonCompleted => "ev-complete",
         LiveFeedEventKind.BossDefeated => "ev-boss",
         LiveFeedEventKind.CharacterDied => "ev-death",
+        LiveFeedEventKind.OryxEvent => "ev-oryx",
+        LiveFeedEventKind.VaultScanned => "ev-vault",
         _ => "ev-nexus"
     };
 
@@ -304,6 +310,8 @@ else
         LiveFeedEventKind.DungeonCompleted => "CLEARED",
         LiveFeedEventKind.BossDefeated => "BOSS KILL",
         LiveFeedEventKind.CharacterDied => "DEATH",
+        LiveFeedEventKind.OryxEvent => "ORYX",
+        LiveFeedEventKind.VaultScanned => "VAULT",
         _ => "NEXUS"
     };
 

@@ -409,7 +409,7 @@ def find_resources_assets() -> Path | None:
 
 
 def find_item_catalog() -> Path | None:
-    for ver in ("item_catalog_v11.json", "item_catalog_v10.json", "item_catalog_v9.json", "item_catalog_v8.json"):
+    for ver in ("item_catalog_v12.json", "item_catalog_v11.json", "item_catalog_v10.json", "item_catalog_v9.json", "item_catalog_v8.json"):
         candidates = [
             Path.home() / "Library/Application Support/RotmgTracker" / ver,
             Path(os.environ.get("APPDATA", "")) / "RotmgTracker" / ver,

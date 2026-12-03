@@ -115,6 +115,48 @@
         }, true);
     })();
 
+    window.rotmgPlayAlert = function (kind) {
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return false;
+            if (!window.__rotmgAudioCtx) window.__rotmgAudioCtx = new AudioCtx();
+            const ctx = window.__rotmgAudioCtx;
+            if (ctx.state === 'suspended') ctx.resume();
+
+            const now = ctx.currentTime;
+            // Two distinct, pleasant synthesized chimes (100% offline, zero audio files needed)
+            const notes = kind === 'dream'
+                ? [
+                    { f: 659.25, t: 0.00, d: 0.20, g: 0.14 }, // E5
+                    { f: 830.61, t: 0.09, d: 0.22, g: 0.15 }, // G#5
+                    { f: 987.77, t: 0.18, d: 0.26, g: 0.16 }, // B5
+                    { f: 1318.51, t: 0.28, d: 0.50, g: 0.18 } // E6
+                  ]
+                : [
+                    { f: 1046.50, t: 0.00, d: 0.18, g: 0.13 }, // C6
+                    { f: 1318.51, t: 0.09, d: 0.22, g: 0.14 }, // E6
+                    { f: 1567.98, t: 0.18, d: 0.36, g: 0.15 }  // G6
+                  ];
+
+            notes.forEach(n => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = kind === 'dream' ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(n.f, now + n.t);
+                gain.gain.setValueAtTime(0.0001, now + n.t);
+                gain.gain.exponentialRampToValueAtTime(n.g, now + n.t + 0.018);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + n.t + n.d);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now + n.t);
+                osc.stop(now + n.t + n.d + 0.02);
+            });
+            return true;
+        } catch (e) {
+            return false;
+        }
+    };
+
     window.rotmgCopyText = async function (text) {
         if (!text) return false;
         try {

@@ -15,7 +15,11 @@ public static class RotmgProtocolConstants
     public const byte PacketCreateSuccess = 101;// Server -> Client: ObjectId naszej postaci i jej CharId
     public const byte PacketDamage = 75;        // Server -> Client: obrażenia zadane bossowi + flaga zabicia
     public const byte PacketDeath = 46;         // Server -> Client: śmierć postaci (Graveyard)
+    public const byte PacketText = 44;          // Server -> Client: komunikaty Oryxa i czat (parsujemy wyłącznie Oryx events, bez whisperów)
+    public const byte PacketVaultUpdate = 117;  // Server -> Client: zawartość Vault / Material / Gift / Potion / Spoils + enchanty
     public const byte PacketRealmScoreUpdate = 169; // Server -> Client: int32 currentRealmScore (Realm Rework, potwierdzone w capture)
+    public const byte PacketPlayerShoot = 30;   // Client -> Server: strzał gracza (32 B body, potwierdzone w capture)
+    public const byte PacketEnemyHit = 25;      // Client -> Server: trafienie własnego pocisku w przeciwnika (19 B body, potwierdzone w capture)
 
     // ID statystyk w ObjectStatusData (StatData)
     public const int StatMaxHp = 0;

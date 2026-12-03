@@ -237,11 +237,25 @@ else
     protected override async Task OnInitializedAsync()
     {
         State.OnStateChanged += HandleExternalStateChanged;
+        State.OnDropAlert += HandleDropAlert;
         Startup.Changed += HandleExternalStateChanged;
         UiSettings.Changed += HandleExternalStateChanged;
         Sprites.Changed += HandleExternalStateChanged;
 
         await Startup.StartAsync();
+    }
+
+    private void HandleDropAlert(string kind)
+    {
+        bool shouldPlay = kind == "dream"
+            ? UiSettings.SoundOnDreamSet
+            : UiSettings.SoundOnWhiteBag;
+        if (!shouldPlay) return;
+
+        _ = InvokeAsync(async () =>
+        {
+            try { await JS.InvokeVoidAsync("rotmgPlayAlert", kind); } catch { }
+        });
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -273,6 +287,7 @@ else
     public void Dispose()
     {
         State.OnStateChanged -= HandleExternalStateChanged;
+        State.OnDropAlert -= HandleDropAlert;
         Startup.Changed -= HandleExternalStateChanged;
         UiSettings.Changed -= HandleExternalStateChanged;
         Sprites.Changed -= HandleExternalStateChanged;

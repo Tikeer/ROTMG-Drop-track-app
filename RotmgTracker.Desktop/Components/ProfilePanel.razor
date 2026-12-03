@@ -3,6 +3,7 @@
 @inject GameDataService GameData
 @inject ItemSourceService ItemSources
 @inject ContextMenuService ContextMenu
+@inject UiSettings UiSettings
 @inject IJSRuntime JS
 
 @{
@@ -12,7 +13,10 @@
     var allRuns = State.GetDungeonRunsSnapshot(DataScope.AllCharacters);
     var deathFame = DeathFameCalculator.Estimate(ch, allRuns);
     var qualifiedLoot = scopedLoot.Where(l => l.BagType != DropType.Other).ToList();
-    var collection = UiHelpers.ComputeCollectionProgress(GameData.GetAllKnownItems(), scopedLoot);
+    var vaultExtraIds = UiSettings.IncludeVaultInCollection && _scope == DataScope.AllCharacters
+        ? State.GetVaultAndGearItemsSnapshot().Select(v => v.ItemId)
+        : null;
+    var collection = UiHelpers.ComputeCollectionProgress(GameData.GetAllKnownItems(), scopedLoot, extraOwnedItemIds: vaultExtraIds);
     int highestFame = State.Data.ActiveCharacters.MaxBy(c => c.BaseFame)?.BaseFame ?? 0;
     double bestDropScore = qualifiedLoot.Count > 0 ? qualifiedLoot.Max(l => l.RarityScore) : 0;
     int shinyCount = qualifiedLoot.Count(l => l.IsShiny);

@@ -169,14 +169,18 @@
     {
         try
         {
-            Directory.CreateDirectory(path);
+            string fullPath = Path.GetFullPath(path);
+            Directory.CreateDirectory(fullPath);
 
-            if (OperatingSystem.IsWindows())
-                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
-            else if (OperatingSystem.IsMacOS())
-                Process.Start("open", $"\"{path}\"");
-            else
-                Process.Start("xdg-open", $"\"{path}\"");
+            var psi = new ProcessStartInfo
+            {
+                FileName = OperatingSystem.IsWindows() ? "explorer.exe"
+                    : OperatingSystem.IsMacOS() ? "open"
+                    : "xdg-open",
+                UseShellExecute = false
+            };
+            psi.ArgumentList.Add(fullPath);
+            Process.Start(psi);
         }
         catch
         {
